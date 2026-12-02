@@ -1,6 +1,6 @@
 # OxidStore Storefront — Engineering & API Rules
 
-This project is a custom Storefront for **OxidStore** (`https://github.com/satodu/oxid-store`).
+This project is a custom Storefront for **OxidStore** (`https://github.com/oxid-store/oxid-store`).
 
 ## Golden Rules
 

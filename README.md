@@ -5,7 +5,7 @@
 <h1 align="center">OxidStore — Storefront Sample</h1>
 
 <p align="center">
-  <strong>Official starter template for building custom Storefronts powered by the <a href="https://github.com/satodu/oxid-store">OxidStore</a> Headless API.</strong>
+  <strong>Official starter template for building custom Storefronts powered by the <a href="https://github.com/oxid-store/oxid-store">OxidStore</a> Headless API.</strong>
 </p>
 
 ---
@@ -20,7 +20,7 @@ Built with **Vue 3 + TypeScript + Vite + Tailwind CSS v4**, this template connec
 Make sure you have an OxidStore backend running locally (`http://localhost:5150`) or remotely.
 
 ```bash
-git clone https://github.com/satodu/oxid-store-front-sample.git
+git clone https://github.com/oxid-store/oxid-store-front-sample.git
 cd oxid-store-front-sample
 cp .env.example .env
 
@@ -55,6 +55,6 @@ This repository includes an [`AGENTS.md`](./AGENTS.md) file containing all **Oxi
 
 ## Links
 
-- **OxidStore Core Repository:** [github.com/satodu/oxid-store](https://github.com/satodu/oxid-store)
-- **Full Storefront API Guide:** [satodu.github.io/oxid-store/STOREFRONT_GUIDE.html](https://satodu.github.io/oxid-store/STOREFRONT_GUIDE.html)
-- **Security Guide:** [satodu.github.io/oxid-store/SECURITY.html](https://satodu.github.io/oxid-store/SECURITY.html)
+- **OxidStore Core Repository:** [github.com/oxid-store/oxid-store](https://github.com/oxid-store/oxid-store)
+- **Full Storefront API Guide:** [oxid-store.github.io/oxid-store/STOREFRONT_GUIDE.html](https://oxid-store.github.io/oxid-store/STOREFRONT_GUIDE.html)
+- **Security Guide:** [oxid-store.github.io/oxid-store/SECURITY.html](https://oxid-store.github.io/oxid-store/SECURITY.html)
