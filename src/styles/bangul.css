@@ -1,0 +1,278 @@
+/* ==========================================================================
+   BANGUL (방울) — Sweet-and-Sour Bubble Interface for OxidStore
+   Soap-film cards, ONE swappable flavor, glossy bubbles, springs everywhere.
+   ========================================================================== */
+
+:root {
+  --color-canvas: #f4f9e6;
+  --color-card: #fcfff2;
+  --color-ink: #17261d;
+  --color-ink-soft: #4d6455;
+  --color-hairline: rgba(23, 38, 29, 0.14);
+  --color-line: rgba(23, 38, 29, 0.28);
+
+  /* ONE swappable flavor (Acid Lime default) */
+  --color-primary: #c6ff1f;
+  --color-on-primary: #17261d;
+
+  /* Candy reflection accents */
+  --color-candy-pink: #ff4fa3;
+  --color-candy-soda: #3de0ff;
+  --color-candy-yuja: #ffe14a;
+  --color-black: #17261d;
+  --color-white: #fcfff2;
+
+  --font-display: 'Comfortaa', sans-serif;
+  --font-body: 'Comfortaa', sans-serif;
+  --font-deco: 'Bagel Fat One', cursive, sans-serif;
+  --font-mono: 'Nanum Gothic Coding', ui-monospace, monospace;
+
+  --easing: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+:root[data-theme='dark'] {
+  --color-canvas: #08120e;
+  --color-card: #11201a;
+  --color-ink: #f2f7e6;
+  --color-ink-soft: #9db3a5;
+  --color-hairline: rgba(242, 247, 230, 0.11);
+  --color-line: rgba(242, 247, 230, 0.24);
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-weight: 500;
+  line-height: 1.6;
+  min-height: 100vh;
+  background-image:
+    radial-gradient(ellipse 60% 45% at 12% 8%, color-mix(in srgb, var(--color-primary) 12%, transparent), transparent 65%),
+    radial-gradient(ellipse 50% 40% at 88% 18%, color-mix(in srgb, var(--color-candy-pink) 10%, transparent), transparent 65%),
+    radial-gradient(ellipse 50% 45% at 75% 85%, color-mix(in srgb, var(--color-candy-soda) 8%, transparent), transparent 65%);
+  background-attachment: fixed;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+.font-deco {
+  font-family: var(--font-deco);
+}
+.font-mono-bangul {
+  font-family: var(--font-mono);
+}
+
+@keyframes bg-wob-a {
+  0%,
+  100% {
+    border-radius: 58% 42% 55% 45% / 48% 56% 44% 52%;
+  }
+  33% {
+    border-radius: 43% 57% 41% 59% / 58% 43% 57% 42%;
+  }
+  66% {
+    border-radius: 52% 48% 63% 37% / 40% 50% 50% 60%;
+  }
+}
+
+@keyframes bg-wob-b {
+  0%,
+  100% {
+    border-radius: 41% 59% 47% 53% / 55% 41% 59% 45%;
+  }
+  50% {
+    border-radius: 61% 39% 54% 46% / 43% 60% 40% 57%;
+  }
+}
+
+@keyframes bg-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(3deg);
+  }
+}
+
+/* Floating soap-film bubble */
+.bg-bubble {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--size, 84px);
+  height: var(--size, 84px);
+  background:
+    radial-gradient(ellipse 24% 14% at 31% 22%, var(--color-white) 55%, transparent 74%),
+    radial-gradient(circle at 74% 76%, color-mix(in srgb, var(--color-candy-soda) 65%, transparent), transparent 38%),
+    radial-gradient(circle at 20% 70%, color-mix(in srgb, var(--color-candy-pink) 50%, transparent), transparent 40%),
+    radial-gradient(circle at 46% 42%, color-mix(in srgb, var(--color-primary) 14%, transparent) 30%, var(--color-primary) 100%);
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in srgb, var(--color-primary) 55%, var(--color-ink)),
+    inset 0 0 8px 3px color-mix(in srgb, var(--color-candy-soda) 65%, transparent),
+    inset 0 0 16px color-mix(in srgb, var(--color-white) 70%, transparent),
+    inset -4px -6px 14px color-mix(in srgb, var(--color-primary) 75%, transparent),
+    0 14px 28px -12px color-mix(in srgb, var(--color-primary) 85%, var(--color-black));
+  animation: bg-wob-a 6s ease-in-out infinite, bg-bob 5.2s ease-in-out infinite;
+}
+
+.bg-bubble--alt {
+  animation: bg-wob-b 5s ease-in-out infinite, bg-bob 6.6s ease-in-out -2s infinite;
+}
+
+/* Soap-film iridescent card */
+.bg-card {
+  position: relative;
+  background: color-mix(in srgb, var(--color-card) 92%, transparent);
+  border: 1.5px solid var(--color-hairline);
+  border-radius: 34px 26px 38px 24px / 26px 36px 24px 38px;
+  box-shadow:
+    inset 14px 12px 32px -24px var(--color-candy-pink),
+    inset -16px -14px 36px -24px var(--color-primary),
+    inset -10px 14px 32px -26px var(--color-candy-soda),
+    0 24px 48px -34px rgba(0, 0, 0, 0.55);
+  transition: transform 0.36s var(--easing), border-color 0.25s ease, box-shadow 0.3s ease;
+}
+
+.bg-card--lift:hover {
+  transform: translateY(-5px);
+  border-color: color-mix(in srgb, var(--color-primary) 55%, var(--color-hairline));
+}
+
+/* "Filled means bubble" glossy primary button */
+.bg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--color-ink);
+  background: var(--color-card);
+  border: 1.5px solid var(--color-line);
+  border-radius: 999px;
+  padding: 12px 24px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform 0.36s var(--easing), box-shadow 0.25s ease, border-color 0.2s ease;
+}
+
+.bg-btn:hover {
+  transform: scale(1.04, 0.97);
+  border-color: var(--color-primary);
+}
+
+.bg-btn:active {
+  transform: scale(0.94, 1.05);
+}
+
+.bg-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.bg-btn--primary {
+  color: var(--color-on-primary);
+  border-color: transparent;
+  background:
+    radial-gradient(ellipse 36% 24% at 24% 20%, rgba(255, 255, 255, 0.72) 25%, transparent 72%),
+    radial-gradient(circle at 82% 80%, color-mix(in srgb, var(--color-candy-soda) 55%, transparent), transparent 55%),
+    radial-gradient(circle at 18% 82%, color-mix(in srgb, var(--color-candy-pink) 45%, transparent), transparent 55%),
+    var(--color-primary);
+  box-shadow:
+    inset -4px -6px 12px color-mix(in srgb, var(--color-candy-yuja) 45%, transparent),
+    0 12px 24px -10px color-mix(in srgb, var(--color-primary) 80%, transparent);
+}
+
+.bg-btn--primary:hover {
+  border-color: transparent;
+  box-shadow:
+    inset -4px -6px 12px color-mix(in srgb, var(--color-candy-yuja) 55%, transparent),
+    0 16px 30px -10px var(--color-primary);
+}
+
+.bg-btn--sm {
+  padding: 8px 16px;
+  font-size: 13px;
+}
+
+/* Organic pill chip */
+.bg-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 13px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 1.5px solid var(--color-hairline);
+  background: var(--color-card);
+  color: var(--color-ink);
+  cursor: pointer;
+  transition: transform 0.35s var(--easing), background 0.25s ease, border-color 0.2s ease;
+}
+
+.bg-chip:hover {
+  transform: scale(1.05, 0.96);
+  border-color: var(--color-primary);
+}
+
+.bg-chip--on {
+  color: var(--color-on-primary);
+  border-color: transparent;
+  background:
+    radial-gradient(ellipse 34% 26% at 26% 22%, rgba(255, 255, 255, 0.72) 20%, transparent 72%),
+    radial-gradient(circle at 80% 78%, color-mix(in srgb, var(--color-candy-soda) 55%, transparent), transparent 55%),
+    var(--color-primary);
+  box-shadow: 0 8px 18px -8px var(--color-primary);
+}
+
+/* Soft bubble input */
+.bg-field {
+  width: 100%;
+  font-family: var(--font-body);
+  font-weight: 500;
+  font-size: 15px;
+  color: var(--color-ink);
+  background: var(--color-card);
+  border: 1.5px solid var(--color-line);
+  border-radius: 999px;
+  padding: 12px 20px;
+  transition: border-color 0.2s ease, box-shadow 0.25s ease;
+}
+
+.bg-field::placeholder {
+  color: var(--color-ink-soft);
+}
+
+.bg-field:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-primary) 26%, transparent);
+}
+
+/* Hangul Dojang Seal */
+.bg-seal {
+  display: inline-grid;
+  place-items: center;
+  padding: 8px 18px;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-family: var(--font-deco);
+  font-size: 24px;
+  line-height: 1;
+  animation: bg-wob-a 8s ease-in-out infinite;
+  box-shadow: 0 10px 22px -10px var(--color-primary);
+}

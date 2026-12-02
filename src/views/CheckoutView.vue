@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import {
   api,
   cart,
@@ -11,15 +11,15 @@ import {
 } from '../lib/api'
 
 const paymentMethods = ref<PaymentMethod[]>([])
-const selectedPayment = ref('pix-mock')
-const createdOrder = ref<OrderDetail | null>(null)
+const selectedPayment = ref('')
+const shippingCents = ref(0)
 const submitting = ref(false)
-const simulating = ref(false)
+const confirmingMock = ref(false)
 const error = ref('')
-const copied = ref(false)
+const createdOrder = ref<OrderDetail | null>(null)
 
-const address = reactive({
-  email: customer.value?.email || '',
+const form = reactive({
+  customer_email: customer.value?.email || '',
   street: '',
   number: '',
   city: '',
@@ -27,28 +27,8 @@ const address = reactive({
   zip: '',
 })
 
-const pixCopyPaste = computed(() => {
-  const val = createdOrder.value?.payment_payload?.copy_paste
-  return typeof val === 'string' ? val : null
-})
-
-onMounted(async () => {
-  try {
-    await ensureCart()
-    paymentMethods.value = await api<PaymentMethod[]>('/api/v1/storefront/payment-methods')
-    if (paymentMethods.value.length > 0) {
-      selectedPayment.value = paymentMethods.value[0].slug
-    }
-    if (customer.value?.email && !address.email) {
-      address.email = customer.value.email
-    }
-  } catch (err) {
-    error.value = err instanceof Error ? err.message : 'Erro ao inicializar checkout'
-  }
-})
-
 async function submitCheckout() {
-  if (!cart.value) return
+  if (!cart.value || !cart.value.items.length) return
   submitting.value = true
   error.value = ''
   try {
@@ -56,30 +36,30 @@ async function submitCheckout() {
       method: 'POST',
       body: JSON.stringify({
         cart_id: cart.value.id,
-        payment_plugin_id: selectedPayment.value,
-        customer_email: address.email || null,
-        shipping_cents: 0,
+        payment_plugin_id: selectedPayment.value || undefined,
+        customer_email: form.customer_email,
+        shipping_cents: shippingCents.value,
         shipping_address: {
-          street: address.street,
-          number: address.number,
-          city: address.city,
-          state: address.state,
-          zip: address.zip,
+          street: form.street,
+          number: form.number,
+          city: form.city,
+          state: form.state,
+          zip: form.zip,
         },
       }),
     })
     createdOrder.value = order
-    await ensureCart()
+    cart.value = null
   } catch (err) {
-    error.value = err instanceof Error ? err.message : 'Erro ao finalizar pedido'
+    error.value = err instanceof Error ? err.message : 'Checkout failed'
   } finally {
     submitting.value = false
   }
 }
 
-async function simulatePixPaid() {
+async function simulateMockPayment() {
   if (!createdOrder.value?.payment_external_id) return
-  simulating.value = true
+  confirmingMock.value = true
   error.value = ''
   try {
     await api('/api/v1/webhooks/plugins/pix-mock', {
@@ -91,154 +71,145 @@ async function simulatePixPaid() {
     })
     createdOrder.value = { ...createdOrder.value, status: 'paid' }
   } catch (err) {
-    error.value = err instanceof Error ? err.message : 'Erro ao simular pagamento'
+    error.value = err instanceof Error ? err.message : 'Webhook failed'
   } finally {
-    simulating.value = false
+    confirmingMock.value = false
   }
 }
 
-async function copyPix() {
-  if (!pixCopyPaste.value) return
-  await navigator.clipboard.writeText(pixCopyPaste.value)
-  copied.value = true
-  setTimeout(() => {
-    copied.value = false
-  }, 1800)
-}
+onMounted(async () => {
+  if (customer.value?.email) form.customer_email = customer.value.email
+  await ensureCart().catch(() => {})
+  try {
+    paymentMethods.value = await api<PaymentMethod[]>('/api/v1/storefront/payment-methods')
+    if (paymentMethods.value.length) {
+      selectedPayment.value = paymentMethods.value[0].slug
+    }
+  } catch {
+    // ignore
+  }
+})
 </script>
 
 <template>
   <div class="max-w-3xl mx-auto space-y-8">
-    <h1 class="text-3xl font-bold tracking-tight text-stone-900">Checkout</h1>
+    <h1 class="text-3xl sm:text-4xl font-bold" style="color: var(--color-ink)">Checkout</h1>
 
-    <div v-if="error" class="rounded-xl bg-red-50 border border-red-200 text-red-700 px-4 py-3 text-sm">
+    <div
+      v-if="error"
+      class="bg-card p-4 text-sm font-mono-bangul"
+      style="border-color: var(--color-candy-pink); color: var(--color-candy-pink)"
+    >
       {{ error }}
     </div>
 
-    <!-- Pedido criado: tela de confirmação + Pix -->
-    <section
-      v-if="createdOrder"
-      class="bg-white rounded-2xl border border-stone-200 p-6 sm:p-8 space-y-6"
-    >
+    <!-- Order Created -->
+    <div v-if="createdOrder" class="bg-card p-8 space-y-6">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p class="text-xs font-mono uppercase text-stone-400">Pedido registrado</p>
-          <h2 class="text-2xl font-mono font-bold text-stone-900 mt-1">
-            {{ createdOrder.order_number }}
-          </h2>
+          <p class="text-xs font-mono-bangul uppercase tracking-widest" style="color: var(--color-ink-soft)">
+            Order Confirmed
+          </p>
+          <h2 class="text-2xl font-bold font-mono-bangul">{{ createdOrder.order_number }}</h2>
         </div>
-        <span
-          class="px-3 py-1 rounded-full text-xs font-mono font-semibold"
-          :class="
-            createdOrder.status === 'paid'
-              ? 'bg-emerald-100 text-emerald-800'
-              : 'bg-amber-100 text-amber-800'
-          "
-        >
+        <span class="bg-chip bg-chip--on uppercase font-mono-bangul text-xs">
           {{ createdOrder.status }}
         </span>
       </div>
 
-      <div class="text-sm text-stone-600 flex justify-between pt-4 border-t border-stone-100">
-        <span>Total do pedido</span>
-        <span class="font-mono font-bold text-stone-900 text-lg">
+      <div class="flex justify-between text-lg font-bold pt-4" style="border-top: 1px solid var(--color-hairline)">
+        <span>Total</span>
+        <span class="font-mono-bangul" style="color: var(--color-primary)">
           {{ formatCents(createdOrder.total_cents) }}
         </span>
       </div>
 
-      <div v-if="pixCopyPaste && createdOrder.status === 'pending_payment'" class="space-y-3 pt-4 border-t border-stone-100">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-mono uppercase text-stone-500">Pix Copia e Cola</span>
-          <button type="button" class="text-xs font-semibold underline cursor-pointer" @click="copyPix">
-            {{ copied ? 'Copiado!' : 'Copiar código' }}
-          </button>
-        </div>
-        <pre class="bg-stone-100 border border-stone-200 rounded-lg p-3 text-xs font-mono whitespace-pre-wrap break-all">{{ pixCopyPaste }}</pre>
+      <div
+        v-if="createdOrder.payment_payload?.copy_paste && createdOrder.status === 'pending_payment'"
+        class="p-5 rounded-3xl space-y-3"
+        style="background: var(--color-canvas); border: 1.5px solid var(--color-hairline)"
+      >
+        <p class="text-xs font-mono-bangul uppercase tracking-widest" style="color: var(--color-ink-soft)">
+          Payment Payload (Copy &amp; Paste)
+        </p>
+        <code class="block text-xs font-mono-bangul break-all select-all">
+          {{ createdOrder.payment_payload.copy_paste }}
+        </code>
 
         <button
           v-if="createdOrder.payment_plugin_id === 'pix-mock'"
           type="button"
-          :disabled="simulating"
-          class="w-full rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold py-2.5 text-sm cursor-pointer"
-          @click="simulatePixPaid"
+          class="bg-btn bg-btn--primary bg-btn--sm"
+          :disabled="confirmingMock"
+          @click="simulateMockPayment"
         >
-          {{ simulating ? 'Confirmando...' : 'Simular Pagamento Pix Confirmado (Webhook Mock)' }}
+          {{ confirmingMock ? 'Confirming...' : 'Simulate Payment Paid (Dev Mock)' }}
         </button>
       </div>
 
-      <div v-else-if="createdOrder.status === 'paid'" class="rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 p-4 text-sm">
-        Pagamento confirmado! O estoque foi baixado e o pedido já aparece como <strong>Pago</strong> no Painel Admin.
+      <div class="flex gap-3">
+        <router-link to="/" class="bg-btn bg-btn--sm">Back to Shop</router-link>
+        <router-link to="/account" class="bg-btn bg-btn--primary bg-btn--sm">View My Orders</router-link>
       </div>
+    </div>
 
-      <div class="flex gap-3 pt-2">
-        <router-link to="/" class="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium">
-          Continuar comprando
-        </router-link>
-        <router-link to="/account" class="rounded-lg bg-stone-900 text-white px-4 py-2 text-sm font-medium">
-          Ver meus pedidos
-        </router-link>
-      </div>
-    </section>
+    <!-- Checkout Form -->
+    <form v-else-if="cart && cart.items.length" class="bg-card p-7 sm:p-9 space-y-6" @submit.prevent="submitCheckout">
+      <div class="space-y-4">
+        <h2 class="text-lg font-bold">Contact &amp; Shipping Address</h2>
 
-    <!-- Formulário de Checkout -->
-    <form v-else class="bg-white rounded-2xl border border-stone-200 p-6 sm:p-8 space-y-6" @submit.prevent="submitCheckout">
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div class="sm:col-span-2">
-          <label class="block text-xs font-mono uppercase text-stone-500 mb-1">E-mail para recibo</label>
-          <input v-model="address.email" type="email" required placeholder="voce@exemplo.com" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm" />
+        <input
+          v-model="form.customer_email"
+          type="email"
+          required
+          placeholder="Email address"
+          class="bg-field"
+        />
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <input v-model="form.street" required placeholder="Street" class="bg-field sm:col-span-2" />
+          <input v-model="form.number" required placeholder="Number" class="bg-field" />
         </div>
-        <div class="sm:col-span-2">
-          <label class="block text-xs font-mono uppercase text-stone-500 mb-1">Rua / Avenida</label>
-          <input v-model="address.street" required placeholder="Av. Paulista" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm" />
-        </div>
-        <div>
-          <label class="block text-xs font-mono uppercase text-stone-500 mb-1">Número</label>
-          <input v-model="address.number" required placeholder="1000" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm" />
-        </div>
-        <div>
-          <label class="block text-xs font-mono uppercase text-stone-500 mb-1">CEP</label>
-          <input v-model="address.zip" required placeholder="01310-100" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm" />
-        </div>
-        <div>
-          <label class="block text-xs font-mono uppercase text-stone-500 mb-1">Cidade</label>
-          <input v-model="address.city" required placeholder="São Paulo" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm" />
-        </div>
-        <div>
-          <label class="block text-xs font-mono uppercase text-stone-500 mb-1">Estado</label>
-          <input v-model="address.state" required placeholder="SP" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <input v-model="form.city" required placeholder="City" class="bg-field" />
+          <input v-model="form.state" required placeholder="State" class="bg-field" />
+          <input v-model="form.zip" required placeholder="ZIP / Postal Code" class="bg-field" />
         </div>
       </div>
 
-      <div class="space-y-2 pt-4 border-t border-stone-100">
-        <label class="block text-xs font-mono uppercase text-stone-500">Forma de Pagamento</label>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <label
+      <div v-if="paymentMethods.length" class="space-y-3 pt-4" style="border-top: 1px solid var(--color-hairline)">
+        <h2 class="text-lg font-bold">Payment Method</h2>
+        <div class="flex flex-wrap gap-2.5">
+          <button
             v-for="m in paymentMethods"
             :key="m.slug"
-            class="flex items-center gap-3 rounded-xl border p-3.5 cursor-pointer"
-            :class="selectedPayment === m.slug ? 'border-stone-900 bg-stone-50' : 'border-stone-200'"
+            type="button"
+            class="bg-chip"
+            :class="{ 'bg-chip--on': selectedPayment === m.slug }"
+            @click="selectedPayment = m.slug"
           >
-            <input v-model="selectedPayment" type="radio" :value="m.slug" />
-            <div>
-              <div class="text-sm font-semibold text-stone-900">{{ m.name }}</div>
-              <div class="text-xs font-mono text-stone-400">{{ m.slug }}</div>
-            </div>
-          </label>
+            {{ m.name }}
+          </button>
         </div>
       </div>
 
-      <div v-if="cart" class="flex items-center justify-between pt-4 border-t border-stone-100">
-        <span class="text-sm text-stone-600">Total ({{ cart.items_count }} item(ns))</span>
-        <span class="text-xl font-mono font-bold text-stone-900">{{ formatCents(cart.subtotal_cents) }}</span>
+      <div class="flex items-center justify-between pt-4" style="border-top: 1px solid var(--color-hairline)">
+        <div>
+          <p class="text-xs font-mono-bangul uppercase" style="color: var(--color-ink-soft)">Order Total</p>
+          <p class="text-2xl font-bold font-mono-bangul" style="color: var(--color-primary)">
+            {{ formatCents((cart.total_cents ?? cart.subtotal_cents) + shippingCents) }}
+          </p>
+        </div>
+        <button type="submit" class="bg-btn bg-btn--primary" :disabled="submitting">
+          {{ submitting ? 'Placing Order...' : 'Complete Order' }}
+        </button>
       </div>
-
-      <button
-        type="submit"
-        :disabled="submitting || !cart || cart.items.length === 0"
-        class="w-full rounded-lg bg-stone-900 hover:bg-stone-800 disabled:opacity-40 text-white font-semibold py-3 text-sm cursor-pointer"
-      >
-        {{ submitting ? 'Reservando estoque e gerando pedido...' : 'Finalizar Pedido' }}
-      </button>
     </form>
+
+    <div v-else class="bg-card p-10 text-center space-y-4">
+      <p style="color: var(--color-ink-soft)">Your bag is empty.</p>
+      <router-link to="/" class="bg-btn bg-btn--primary">Back to Shop</router-link>
+    </div>
   </div>
 </template>

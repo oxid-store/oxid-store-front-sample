@@ -2,18 +2,20 @@
   <img src="./public/favicon.svg" alt="OxidStore Logo" width="88" height="88" />
 </p>
 
-<h1 align="center">OxidStore — Storefront Sample</h1>
+<h1 align="center">OxidStore — Bangul Storefront Starter</h1>
 
 <p align="center">
-  <strong>Official starter template for building custom Storefronts powered by the <a href="https://github.com/oxid-store/oxid-store">OxidStore</a> Headless API.</strong>
+  <strong>Official vibe-coder starter template for building custom Storefronts powered by the <a href="https://github.com/oxid-store/oxid-store">OxidStore</a> Headless API — styled with the Bangul (방울) bubble design system.</strong>
 </p>
 
 ---
 
-Built with **Vue 3 + TypeScript + Vite + Tailwind CSS v4**, this template connects directly to any OxidStore instance and supports **both deployment modes** out of the box:
+Built with **Vue 3 + TypeScript + Vite + Tailwind CSS v4**, this starter comes ready with:
 
-1. **Direct `.zip` Upload inside OxidStore (`/admin/storefront`)** — zero extra hosting, zero restarts, served right at `/`.
-2. **External Headless Deploy (Vercel, Cloudflare Pages, Netlify)** — set `VITE_API_URL=https://api.yourstore.com` and push.
+- **Bangul (`방울`) Design System:** Night-first obsidian-green canvas, soap-film iridescent cards, glossy "filled means bubble" controls, and a live **Flavor Switcher** (Acid Lime, Candy Pink, Fizzy Soda, Sweet Yuja) + Day/Night toggle.
+- **Complete E-Commerce Flows:** Store settings sync (name, currency, locale), search, **Collections filter**, **Compare-at-price SALE badges**, **per-variant image switching**, **Coupon apply/remove**, ACID checkout, and customer account/order history.
+- **Vibe-Coder Kit:** 1-file rebranding in [`src/store.config.ts`](./src/store.config.ts), copy-paste AI prompts in [`VIBE_CODING.md`](./VIBE_CODING.md), and strict Headless API rules in [`AGENTS.md`](./AGENTS.md).
+- **Dual-Mode Deploy:** Upload a `.zip` straight into **OxidStore Admin (`/admin/storefront`)** or deploy externally to **Vercel / Cloudflare Pages / Netlify**.
 
 ## Quick Start
 
@@ -30,7 +32,7 @@ npm run dev
 
 Open `http://localhost:5174` — Vite automatically proxies `/api` and `/media` to `VITE_API_TARGET` (`http://localhost:5150`).
 
-## Deploy Option 1 — Upload `.zip` to OxidStore Admin
+## Deploy Option 1 — Upload `.zip` to OxidStore Admin (Zero Extra Hosting)
 
 Leave `VITE_API_URL` empty in `.env` (same-origin mode), then run:
 
@@ -38,7 +40,7 @@ Leave `VITE_API_URL` empty in `.env` (same-origin mode), then run:
 npm run build:zip
 ```
 
-This generates `storefront-theme.zip` at the project root. Open your OxidStore **Admin → Storefront (`/admin/storefront`)**, upload `storefront-theme.zip`, and your new storefront goes live at `/` immediately.
+Upload the generated `storefront-theme.zip` in **OxidStore Admin → Storefront (`/admin/storefront`)**. Your custom storefront goes live at `/` immediately.
 
 ## Deploy Option 2 — Vercel / Cloudflare Pages / Netlify
 
@@ -49,12 +51,10 @@ This generates `storefront-theme.zip` at the project root. Open your OxidStore *
    ```
 3. Build command: `npm run build` · Output directory: `dist`.
 
-## Built for AI-Assisted Customization
-
-This repository includes an [`AGENTS.md`](./AGENTS.md) file containing all **OxidStore Headless API** contracts and golden rules (integer cents, `/settings`, variant images, carts, coupons, ACID checkout). Open it in your favorite AI coding tool and ask it to restyle the brand, add landing sections, or build new pages.
-
 ## Links
 
+- **Vibe Coding Guide & Prompts:** [`VIBE_CODING.md`](./VIBE_CODING.md)
+- **AI Agent Rules:** [`AGENTS.md`](./AGENTS.md)
 - **OxidStore Core Repository:** [github.com/oxid-store/oxid-store](https://github.com/oxid-store/oxid-store)
 - **Full Storefront API Guide:** [oxid-store.github.io/oxid-store/STOREFRONT_GUIDE.html](https://oxid-store.github.io/oxid-store/STOREFRONT_GUIDE.html)
 - **Security Guide:** [oxid-store.github.io/oxid-store/SECURITY.html](https://oxid-store.github.io/oxid-store/SECURITY.html)

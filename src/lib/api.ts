@@ -1,7 +1,18 @@
 import { ref } from 'vue'
+import { FLAVOR_PRESETS, STORE_CONFIG, type FlavorPreset } from '../store.config'
 
 const CART_ID_KEY = 'oxidstore_cart_id'
 const CUSTOMER_TOKEN_KEY = 'oxidstore_customer_token'
+const FLAVOR_KEY = 'bangul_flavor'
+const THEME_KEY = 'bangul_theme'
+
+export interface CollectionDto {
+  id: string
+  name: string
+  slug: string
+  description: string | null
+  position: number
+}
 
 export interface VariantDto {
   id: string
@@ -9,6 +20,7 @@ export interface VariantDto {
   sku: string
   title: string
   price_cents: number
+  compare_at_price_cents: number | null
   stock_quantity: number
   reserved_quantity: number
   available_stock: number
@@ -28,8 +40,10 @@ export interface ProductDetail {
   title: string
   slug: string
   description: string | null
+  brand: string | null
   status: string
   metadata: Record<string, unknown>
+  collections?: CollectionDto[]
   variants: VariantDto[]
   images: ProductImage[]
 }
@@ -62,6 +76,9 @@ export interface CartView {
   items: CartItemView[]
   items_count: number
   subtotal_cents: number
+  discount_code?: string | null
+  discount_cents?: number
+  total_cents?: number
 }
 
 export interface PublicUser {
@@ -121,10 +138,33 @@ export interface StoreSettings {
 export const cart = ref<CartView | null>(null)
 export const customer = ref<PublicUser | null>(null)
 export const storeSettings = ref<StoreSettings | null>(null)
+export const activeFlavorId = ref<string>(localStorage.getItem(FLAVOR_KEY) || STORE_CONFIG.defaultFlavor)
+export const activeTheme = ref<'dark' | 'light'>(
+  (localStorage.getItem(THEME_KEY) as 'dark' | 'light') || STORE_CONFIG.defaultTheme,
+)
+
+export function applyFlavor(preset: FlavorPreset) {
+  document.documentElement.style.setProperty('--color-primary', preset.hex)
+  document.documentElement.style.setProperty('--color-on-primary', preset.onHex)
+  activeFlavorId.value = preset.id
+  localStorage.setItem(FLAVOR_KEY, preset.id)
+}
+
+export function applyThemeMode(mode: 'dark' | 'light') {
+  document.documentElement.setAttribute('data-theme', mode)
+  activeTheme.value = mode
+  localStorage.setItem(THEME_KEY, mode)
+}
+
+export function initTheme() {
+  applyThemeMode(activeTheme.value)
+  const found = FLAVOR_PRESETS.find((f) => f.id === activeFlavorId.value) || FLAVOR_PRESETS[0]
+  applyFlavor(found)
+}
 
 export function formatCents(cents: number): string {
-  const locale = storeSettings.value?.default_locale || 'pt-BR'
-  const currency = storeSettings.value?.default_currency || 'BRL'
+  const locale = storeSettings.value?.default_locale || 'en-US'
+  const currency = storeSettings.value?.default_currency || 'USD'
   return (cents / 100).toLocaleString(locale, {
     style: 'currency',
     currency,
@@ -137,6 +177,14 @@ export function getCustomerToken(): string | null {
 
 const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
 
+export function resolveMediaUrl(url: string | null | undefined): string {
+  if (!url) return ''
+  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) {
+    return url
+  }
+  return `${API_BASE}${url}`
+}
+
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getCustomerToken()
   const headers = new Headers(options.headers || {})
@@ -147,18 +195,22 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
 
   const res = await fetch(`${API_BASE}${path}`, { ...options, headers })
   if (!res.ok) {
-    let msg = `Erro HTTP ${res.status}`
+    let msg = `HTTP Error ${res.status}`
     try {
       const err = await res.json()
       msg = err.description || err.error || msg
     } catch {
-      // ignore
+      // ignore non-JSON error
     }
     throw new Error(msg)
   }
 
   const text = await res.text()
   return (text ? JSON.parse(text) : undefined) as T
+}
+
+export async function listCollections(): Promise<CollectionDto[]> {
+  return api<CollectionDto[]>('/api/v1/storefront/collections')
 }
 
 export async function ensureCart(): Promise<CartView> {
@@ -173,9 +225,10 @@ export async function ensureCart(): Promise<CartView> {
     }
   }
 
+  const currency = storeSettings.value?.default_currency || 'BRL'
   const created = await api<CartView>('/api/v1/storefront/carts', {
     method: 'POST',
-    body: JSON.stringify({ currency: 'BRL' }),
+    body: JSON.stringify({ currency }),
   })
   localStorage.setItem(CART_ID_KEY, created.id)
   cart.value = created
@@ -211,6 +264,25 @@ export async function removeCartItem(itemId: string): Promise<CartView> {
   return updated
 }
 
+export async function applyCoupon(code: string): Promise<CartView> {
+  const c = await ensureCart()
+  const updated = await api<CartView>(`/api/v1/storefront/carts/${c.id}/coupon`, {
+    method: 'POST',
+    body: JSON.stringify({ code: code.trim() }),
+  })
+  cart.value = updated
+  return updated
+}
+
+export async function removeCoupon(): Promise<CartView> {
+  const c = await ensureCart()
+  const updated = await api<CartView>(`/api/v1/storefront/carts/${c.id}/coupon`, {
+    method: 'DELETE',
+  })
+  cart.value = updated
+  return updated
+}
+
 export async function refreshCustomer() {
   if (!getCustomerToken()) {
     customer.value = null
@@ -234,7 +306,7 @@ export async function saveCustomerAuth(res: AuthResponse) {
         method: 'POST',
       })
     } catch {
-      // ignora se o carrinho já pertencia a outro usuário
+      // ignore if cart belonged to another account
     }
   }
 }
@@ -245,6 +317,7 @@ export function logoutCustomer() {
 }
 
 export async function initStorefront() {
+  initTheme()
   try {
     const settings = await api<StoreSettings>('/api/v1/storefront/settings')
     storeSettings.value = settings
@@ -252,7 +325,7 @@ export async function initStorefront() {
       document.title = settings.store_name
     }
   } catch {
-    // fallback para defaults locais
+    // fallback to defaults
   }
   await refreshCustomer()
   const savedCartId = localStorage.getItem(CART_ID_KEY)
