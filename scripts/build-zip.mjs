@@ -27,6 +27,12 @@ function fail(message) {
 }
 
 if (!files.some((f) => f.name === 'index.html')) fail('dist/index.html is missing')
+// OxidStore refuses a theme without a versioned theme.json (source: public/theme.json).
+if (!files.some((f) => f.name === 'theme.json')) fail('dist/theme.json is missing')
+const theme = JSON.parse(readFileSync('dist/theme.json', 'utf8'))
+if (!/^[a-z0-9-]{1,64}$/.test(theme.slug ?? '')) fail('theme.json: slug must use a-z, 0-9 and "-"')
+if (!theme.name?.trim()) fail('theme.json: name is required')
+if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/.test(theme.version ?? '')) fail('theme.json: version must be SemVer')
 if (files.length > MAX_FILES) fail(`${files.length} files, the limit is ${MAX_FILES}`)
 
 const local = []

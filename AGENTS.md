@@ -28,3 +28,7 @@ This repository is a custom Storefront built on the **Bangul (`방울`)** design
 - `POST /api/v1/storefront/carts`, `POST .../items`, `PATCH .../items/{id}`, `DELETE .../items/{id}`, `POST .../coupon`, `DELETE .../coupon`, `POST .../attach`
 - `GET /api/v1/storefront/payment-methods` & `POST /api/v1/storefront/checkout`
 - `POST /api/v1/storefront/auth/register`, `POST .../auth/login`, `GET .../auth/me`, `GET /api/v1/storefront/orders`
+
+## Theme version (`public/theme.json`)
+
+OxidStore requires `theme.json` next to `index.html`: `slug`, `name`, `version` (SemVer) and an optional `min_oxidstore_version`. Bump `version` before every upload that changes the theme: the same version with different content is refused. The Admin keeps previous versions for rollback.
