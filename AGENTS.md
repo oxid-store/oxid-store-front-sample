@@ -12,6 +12,11 @@ This repository is a custom Storefront built on the **Bangul (`방울`)** design
 6. **No Admin links:** Never add links pointing to `/admin` inside the public Storefront UI.
 7. **Dual-Mode API Base:** Always use `api()` from `src/lib/api.ts` so the storefront works both as a `.zip` uploaded in `/admin/storefront` (`VITE_API_URL=""`) and as an externally hosted frontend (`VITE_API_URL="https://api.yourstore.com"`).
 
+## Storefront conventions
+
+- Address forms start with the ZIP or postal code.
+- This storefront stays on Vue. Search and AI crawler metadata (SEO/GEO) is planned to be rendered by the OxidStore core into `index.html`, so no server-side rendering framework is needed. It is not available yet.
+
 ## Bangul Design System Quick Reference
 
 - Single-file brand & flavor config: `src/store.config.ts`

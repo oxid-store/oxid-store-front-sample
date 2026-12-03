@@ -195,11 +195,11 @@ onBeforeUnmount(() => window.clearInterval(poll))
         </fieldset>
         <fieldset class="bg-card p-6 grid grid-cols-3 gap-3">
           <h2 class="col-span-3 text-lg">Shipping address</h2>
+          <input v-model="form.zip" class="bg-field col-span-3" required placeholder="ZIP or postal code" aria-label="ZIP or postal code" autocomplete="postal-code" @change="quoteShipping" />
           <input v-model="form.street" class="bg-field col-span-2" required placeholder="Street" aria-label="Street" autocomplete="address-line1" />
           <input v-model="form.number" class="bg-field" required placeholder="Number" aria-label="Number" />
           <input v-model="form.city" class="bg-field col-span-2" required placeholder="City" aria-label="City" autocomplete="address-level2" />
           <input v-model="form.state" class="bg-field" required placeholder="State" aria-label="State" autocomplete="address-level1" />
-          <input v-model="form.zip" class="bg-field col-span-3" required placeholder="ZIP or postal code" aria-label="ZIP or postal code" autocomplete="postal-code" @change="quoteShipping" />
         </fieldset>
         <fieldset v-if="rates.length || quoting" class="bg-card p-6 space-y-3">
           <h2 class="text-lg">Shipping</h2>
