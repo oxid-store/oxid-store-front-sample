@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 5174",
     "build": "vue-tsc --noEmit && vite build",
-    "build:zip": "npm run build && (cd dist && zip -r ../storefront-theme.zip .)",
+    "build:zip": "node scripts/build-zip.mjs",
     "preview": "vite preview --host 0.0.0.0 --port 4174"
   },
   "dependencies": {

@@ -46,13 +46,20 @@ Open `http://localhost:5174` — Vite automatically proxies `/api` and `/media` 
 
 ## Deploy Option 1 — Upload `.zip` to OxidStore Admin (Zero Extra Hosting)
 
-Leave `VITE_API_URL` empty in `.env` (same-origin mode), then run:
+Run (Node 22 or newer; the build always uses same-origin mode, whatever `.env` says):
 
 ```bash
 npm run build:zip
 ```
 
 Upload the generated `storefront-theme.zip` in **OxidStore Admin → Storefront (`/admin/storefront`)**. Your custom storefront goes live at `/` immediately.
+
+### Or download it from GitHub
+
+The **Storefront ZIP** workflow builds the theme on every push to `main` and on pull requests:
+
+- Open the run in the **Actions** tab and download the `storefront-theme` artifact.
+- Push a tag such as `v1.0.0` to publish a release with `storefront-theme.zip` attached.
 
 ## Deploy Option 2 — Vercel / Cloudflare Pages / Netlify
 

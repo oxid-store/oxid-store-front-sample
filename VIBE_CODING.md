@@ -59,7 +59,7 @@ Copy any of these into your AI coding tool to customize your store instantly:
 ```bash
 npm run build:zip
 ```
-Upload the generated `storefront-theme.zip` in **OxidStore Admin → Storefront (`/admin/storefront`)**. Your custom storefront goes live at `/` immediately — zero restarts, and OxidStore Core updates never overwrite it.
+Upload the generated `storefront-theme.zip` in **OxidStore Admin → Storefront (`/admin/storefront`)**. Your custom storefront goes live at `/` immediately — zero restarts, and OxidStore Core updates never overwrite it. The GitHub workflow **Storefront ZIP** builds the same file (see [README](./README.md)).
 
 ### Option B — Deploy Externally (Vercel / Cloudflare Pages / Netlify)
 Set `VITE_API_URL=https://api.yourstore.com` in your hosting provider's environment variables, build with `npm run build`, and publish `dist/`.
