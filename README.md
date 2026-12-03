@@ -81,3 +81,8 @@ The **Storefront ZIP** workflow builds the theme on every push to `main` and on 
 ## Theme version (`public/theme.json`)
 
 OxidStore requires `theme.json` next to `index.html`: `slug`, `name`, `version` (SemVer) and an optional `min_oxidstore_version`. Bump `version` before every upload that changes the theme: the same version with different content is refused. The Admin keeps previous versions for rollback.
+
+## License
+
+[MIT](./LICENSE). OxidStore itself is licensed under AGPL-3.0; a theme that only uses the public API
+may use any license. The OxidStore name and logo are not covered by this license.
