@@ -27,6 +27,7 @@ This repository is a custom Storefront built on the **Bangul (`방울`)** design
 - `GET /api/v1/storefront/products/{slug}` — Single product detail.
 - `POST /api/v1/storefront/carts`, `POST .../items`, `PATCH .../items/{id}`, `DELETE .../items/{id}`, `POST .../coupon`, `DELETE .../coupon`, `POST .../attach`
 - `GET /api/v1/storefront/payment-methods` & `POST /api/v1/storefront/checkout`
+- `POST /api/v1/storefront/shipping/rates` quotes services. Checkout sends `shipping_service_code` and `shipping_plugin_slug`; the server calculates shipping and discounts.
 - `POST /api/v1/storefront/auth/register`, `POST .../auth/login`, `GET .../auth/me`, `GET /api/v1/storefront/orders`
 
 ## Theme version (`public/theme.json`)

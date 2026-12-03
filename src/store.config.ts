@@ -78,7 +78,10 @@ export const STORE_CONFIG = {
    */
   freeShippingCents: null as number | null,
 
-  /** Your dispatch ZIP. Required to quote rates from an active OxidStore shipping plugin. */
+  /**
+   * Your dispatch ZIP, only for OxidStore 0.0.3-alpha and older. Newer releases read it from
+   * Admin → Settings, so it can stay empty.
+   */
   shippingOriginZip: '',
 
   footerTagline: 'Crafted with Bangul · Powered by OxidStore',

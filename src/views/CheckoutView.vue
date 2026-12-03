@@ -8,8 +8,9 @@ import { STORE_CONFIG } from '../store.config'
 
 const methods = ref<PaymentMethod[]>([])
 const payment = ref('')
-const rates = ref<ShippingRate[]>([])
-const rate = ref<ShippingRate | null>(null)
+type RateOption = ShippingRate & { plugin_slug: string }
+const rates = ref<RateOption[]>([])
+const rate = ref<RateOption | null>(null)
 const quoting = ref(false)
 const loading = ref(true)
 const submitting = ref(false)
@@ -32,19 +33,20 @@ const expires = computed(() => {
 })
 
 async function quoteShipping() {
-  if (!STORE_CONFIG.shippingOriginZip || !form.zip.trim() || !cart.value?.items.length) return
+  if (!form.zip.trim() || !cart.value?.items.length) return
   quoting.value = true
   try {
     const quotes = await api<ShippingQuote[]>('/api/v1/storefront/shipping/rates', {
       method: 'POST',
       body: JSON.stringify({
-        origin_zip: STORE_CONFIG.shippingOriginZip,
+        // Newer OxidStore releases use the origin ZIP from the store settings instead.
+        origin_zip: STORE_CONFIG.shippingOriginZip || undefined,
         dest_zip: form.zip.trim(),
         // Cart lines carry no weight; shipping plugins that need it must look it up by SKU.
         items: cart.value.items.map((i) => ({ sku: i.sku, quantity: i.quantity, weight_grams: 0 })),
       }),
     })
-    rates.value = quotes.flatMap((q) => q.rates)
+    rates.value = quotes.flatMap((q) => q.rates.map((r) => ({ ...r, plugin_slug: q.plugin_slug })))
     rate.value = rates.value[0] ?? null
   } catch {
     rates.value = []
@@ -67,6 +69,10 @@ async function submit() {
         cart_id: cart.value.id,
         payment_plugin_id: payment.value || undefined,
         customer_email: email,
+        // The server prices the chosen service itself. `shipping_cents` is only read by
+        // OxidStore 0.0.3-alpha and older.
+        shipping_service_code: rate.value?.service_code,
+        shipping_plugin_slug: rate.value?.plugin_slug,
         shipping_cents: shippingCents.value,
         shipping_address: address,
       }),
@@ -198,7 +204,7 @@ onBeforeUnmount(() => window.clearInterval(poll))
         <fieldset v-if="rates.length || quoting" class="bg-card p-6 space-y-3">
           <h2 class="text-lg">Shipping</h2>
           <p v-if="quoting" class="bg-soft text-sm">Quoting shipping</p>
-          <label v-for="r in rates" :key="r.service_code" class="flex items-center gap-4 rounded-3xl px-5 py-4 cursor-pointer" style="background: var(--color-canvas)">
+          <label v-for="r in rates" :key="`${r.plugin_slug}:${r.service_code}`" class="flex items-center gap-4 rounded-3xl px-5 py-4 cursor-pointer" style="background: var(--color-canvas)">
             <input v-model="rate" type="radio" :value="r" style="accent-color: var(--color-primary)" />
             <span class="flex-1"><strong class="block">{{ r.service_name }}</strong><span class="text-xs bg-soft">{{ r.estimated_days }} days</span></span>
             <span class="bg-price">{{ formatCents(r.price_cents) }}</span>

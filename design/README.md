@@ -37,7 +37,7 @@ Fonts: Bagel Fat One (display) and Comfortaa 500/700 (everything else).
 
 ## Design versus API
 
-The Vue storefront implements this design. Where the API has no data, the code uses `src/store.config.ts` or leaves the element out. No QR code is rendered, the free shipping bar is off by default, and shipping options appear only with an active shipping plugin and `shippingOriginZip` set.
+The Vue storefront implements this design. Where the API has no data, the code uses `src/store.config.ts` or leaves the element out. No QR code is rendered, the free shipping bar is off by default, and shipping options appear only with an active shipping plugin and a dispatch ZIP set in the store.
 
 These parts of the design are not backed by the endpoints listed in `AGENTS.md`. Decide how to feed each one before building it.
 
@@ -50,7 +50,7 @@ These parts of the design are not backed by the endpoints listed in `AGENTS.md`.
 | Free shipping bar, announcement, promo banner, marquee | Static content, belongs in `src/store.config.ts`; the free shipping rule must match the real shipping charge |
 | "Goes well with" | No related products endpoint; could reuse the product's collection |
 | Details, shipping and care accordions | Only `description` and `metadata` exist |
-| Shipping options | `POST /api/v1/storefront/shipping/rates`, not used by the current code |
+| Shipping options | `POST /api/v1/storefront/shipping/rates`; checkout sends the chosen `shipping_service_code` |
 | Confirmation email sentence on the paid screen | Not documented; confirm or remove |
 | Footer pages | Built in Vue from `src/content/pages.ts` with sample text; no screen in the design file yet |
 | Offline and 404 screens | Need new routes or states |
