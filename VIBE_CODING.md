@@ -22,8 +22,11 @@ Open [`src/store.config.ts`](./src/store.config.ts) to customize:
 | :--- | :--- |
 | Brand copy, flavor, hero text, promo bar | `src/store.config.ts` |
 | Colors, bubble glow, fonts, card radii | `src/styles/bangul.css` |
-| Header, navigation, footer, flavor switcher | `src/App.vue` |
-| Home hero, search bar, collection chips, product grid | `src/views/HomeView.vue` |
+| App layout | `src/App.vue` |
+| Header, footer, menus, search, bag sheet, product cards | `src/components/` |
+| Footer pages text | `src/content/pages.ts` |
+| Home hero, collections, product grid, promo banner | `src/views/HomeView.vue` |
+| Shop and collection listing | `src/views/CatalogView.vue` |
 | Product gallery, per-variant image swap, SKU selector | `src/views/ProductView.vue` |
 | Shopping bag, quantities, coupon input | `src/views/CartView.vue` |
 | Shipping address, payment methods, checkout | `src/views/CheckoutView.vue` |

@@ -1,127 +1,39 @@
 <script setup lang="ts">
-import {
-  activeFlavorId,
-  activeTheme,
-  applyFlavor,
-  applyThemeMode,
-  cart,
-  customer,
-  storeSettings,
-} from './lib/api'
-import { FLAVOR_PRESETS, STORE_CONFIG } from './store.config'
+import { computed, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import CartSheet from './components/CartSheet.vue'
+import MegaMenu from './components/MegaMenu.vue'
+import MobileMenu from './components/MobileMenu.vue'
+import SearchOverlay from './components/SearchOverlay.vue'
+import SiteFooter from './components/SiteFooter.vue'
+import SiteHeader from './components/SiteHeader.vue'
+import ToastHost from './components/ToastHost.vue'
+import { closeOverlay, overlay } from './lib/ui'
 
-function toggleTheme() {
-  applyThemeMode(activeTheme.value === 'dark' ? 'light' : 'dark')
-}
+const route = useRoute()
+const focused = computed(() => route.name === 'checkout')
+watch(() => route.fullPath, closeOverlay)
 </script>
 
 <template>
   <div class="min-h-screen flex flex-col">
-    <!-- Top Announcement Bar -->
-    <div
-      v-if="STORE_CONFIG.announcement"
-      class="text-center text-[11px] font-mono-bangul tracking-widest uppercase py-2 px-4"
-      style="background: var(--color-primary); color: var(--color-on-primary)"
-    >
-      {{ STORE_CONFIG.announcement }}
-    </div>
-
-    <!-- Bangul Soap-Film Header -->
-    <header
-      class="sticky top-0 z-30 backdrop-blur-md"
-      style="
-        background: color-mix(in srgb, var(--color-canvas) 82%, transparent);
-        border-bottom: 1px solid var(--color-hairline);
-      "
-    >
-      <div class="max-w-6xl mx-auto px-4 sm:px-6 h-18 flex items-center justify-between gap-4">
-        <router-link to="/" class="flex items-center gap-3 no-underline">
-          <span class="bg-seal text-lg! py-1.5! px-3!" lang="ko">{{ STORE_CONFIG.hero.hangulSeal }}</span>
-          <span class="text-xl font-bold tracking-tight" style="color: var(--color-ink)">
-            {{ storeSettings?.store_name || 'OxidStore' }}<span style="color: var(--color-primary)">.</span>
-          </span>
-        </router-link>
-
-        <nav class="flex items-center gap-3 sm:gap-5 text-sm font-bold">
-          <router-link
-            to="/"
-            class="hidden sm:inline transition-opacity hover:opacity-75"
-            style="color: var(--color-ink)"
-          >
-            Shop
-          </router-link>
-          <router-link
-            to="/account"
-            class="transition-opacity hover:opacity-75"
-            style="color: var(--color-ink)"
-          >
-            {{ customer ? customer.name.split(' ')[0] : 'Account' }}
-          </router-link>
-
-          <!-- Live Bangul Flavor + Day/Night Switcher -->
-          <div v-if="STORE_CONFIG.showFlavorSwitcher" class="hidden md:flex items-center gap-1.5 pl-2">
-            <button
-              v-for="flavor in FLAVOR_PRESETS"
-              :key="flavor.id"
-              type="button"
-              class="w-5 h-5 rounded-full cursor-pointer transition-transform hover:scale-125"
-              :style="{
-                background: flavor.hex,
-                outline: activeFlavorId === flavor.id ? '2px solid var(--color-ink)' : 'none',
-                outlineOffset: '2px',
-              }"
-              :title="`${flavor.name} (${flavor.hangul})`"
-              :aria-label="flavor.name"
-              @click="applyFlavor(flavor)"
-            ></button>
-            <button
-              type="button"
-              class="ml-1 text-xs font-mono-bangul px-2.5 py-1 rounded-full cursor-pointer"
-              style="border: 1px solid var(--color-hairline); color: var(--color-ink-soft)"
-              :title="activeTheme === 'dark' ? 'Switch to Day mode' : 'Switch to Night mode'"
-              @click="toggleTheme"
-            >
-              {{ activeTheme === 'dark' ? '☀' : '☾' }}
-            </button>
-          </div>
-
-          <router-link to="/cart" class="bg-btn bg-btn--primary bg-btn--sm">
-            <span>Bag</span>
-            <span
-              class="font-mono-bangul text-xs px-2 py-0.5 rounded-full"
-              style="background: rgba(23, 38, 29, 0.16)"
-            >
-              {{ cart?.items_count ?? 0 }}
-            </span>
-          </router-link>
-        </nav>
-      </div>
+    <header v-if="focused" class="bg-wrap h-20 flex items-center justify-between">
+      <router-link to="/" class="bg-seal text-base! no-underline" lang="ko" aria-label="Home">방울</router-link>
+      <router-link to="/cart" class="bg-btn bg-btn--sm">Back to bag</router-link>
     </header>
+    <SiteHeader v-else />
 
-    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-10">
-      <router-view />
+    <main class="flex-1 w-full py-6 sm:py-10">
+      <router-view :key="route.path" />
     </main>
 
-    <footer
-      class="mt-20 py-10"
-      style="
-        background: color-mix(in srgb, var(--color-card) 70%, transparent);
-        border-top: 1px solid var(--color-hairline);
-      "
-    >
-      <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-wrap items-center justify-between gap-4 text-xs">
-        <div class="flex items-center gap-3">
-          <span class="font-bold" style="color: var(--color-ink)">
-            {{ storeSettings?.store_name || 'OxidStore' }}
-          </span>
-          <span class="font-mono-bangul" style="color: var(--color-ink-soft)">
-            · {{ storeSettings?.default_currency || 'USD' }}
-          </span>
-        </div>
-        <span style="color: var(--color-ink-soft)">
-          {{ storeSettings?.support_email || STORE_CONFIG.footerTagline }}
-        </span>
-      </div>
-    </footer>
+    <SiteFooter v-if="!focused" />
+    <ToastHost />
+    <Transition name="overlay">
+      <CartSheet v-if="overlay === 'bag'" />
+      <MegaMenu v-else-if="overlay === 'menu'" />
+      <SearchOverlay v-else-if="overlay === 'search'" />
+      <MobileMenu v-else-if="overlay === 'mobile'" />
+    </Transition>
   </div>
 </template>

@@ -1,245 +1,192 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import {
-  addToCart,
-  api,
-  formatCents,
-  resolveMediaUrl,
-  type ProductDetail,
-  type VariantDto,
-} from '../lib/api'
+import { useRoute } from 'vue-router'
+import { addToCart, api, ApiError, cart, formatCents, resolveMediaUrl, type ProductDetail, type VariantDto } from '../lib/api'
+import { listProducts, onSale, swatchColor } from '../lib/catalog'
+import { popToBag, showToast } from '../lib/ui'
+import ProductGrid from '../components/ProductGrid.vue'
+import QtyStepper from '../components/QtyStepper.vue'
+import StateMessage from '../components/StateMessage.vue'
 
 const route = useRoute()
-const router = useRouter()
-
 const product = ref<ProductDetail | null>(null)
-const selectedVariant = ref<VariantDto | null>(null)
-const selectedImageUrl = ref<string>('')
+const selected = ref<VariantDto | null>(null)
+const mainImage = ref('')
 const quantity = ref(1)
+const related = ref<ProductDetail[]>([])
 const loading = ref(true)
 const adding = ref(false)
-const feedback = ref('')
+const missing = ref(false)
 const error = ref('')
+const photo = ref<HTMLElement | null>(null)
 
-const canAdd = computed(
-  () => Boolean(selectedVariant.value && selectedVariant.value.available_stock > 0 && !adding.value),
-)
+const inBag = computed(() => cart.value?.items.find((i) => i.variant_id === selected.value?.id)?.quantity ?? 0)
+const left = computed(() => Math.max(0, (selected.value?.available_stock ?? 0) - inBag.value))
+const collection = computed(() => product.value?.collections?.[0])
 
-function selectVariant(v: VariantDto) {
-  selectedVariant.value = v
+const gallery = computed(() => {
+  if (!product.value) return []
+  const urls = [...product.value.images.map((i) => i.url), ...product.value.variants.map((v) => v.image_url)]
+  return [...new Set(urls.filter(Boolean).map((u) => resolveMediaUrl(u)))]
+})
+
+function selectVariant(variant: VariantDto) {
+  selected.value = variant
   quantity.value = 1
-  if (v.image_url) {
-    selectedImageUrl.value = resolveMediaUrl(v.image_url)
-  } else if (product.value?.images.length) {
-    selectedImageUrl.value = resolveMediaUrl(product.value.images[0].url)
-  }
+  error.value = ''
+  mainImage.value = resolveMediaUrl(variant.image_url || product.value?.images[0]?.url)
 }
 
-async function handleAddToCart() {
-  if (!selectedVariant.value) return
+async function add() {
+  if (!selected.value || !product.value || !left.value) return
   adding.value = true
   error.value = ''
-  feedback.value = ''
   try {
-    await addToCart(selectedVariant.value.id, quantity.value)
-    feedback.value = 'Added to your bag!'
+    await addToCart(selected.value.id, Math.min(quantity.value, left.value))
+    popToBag(photo.value, mainImage.value)
+    showToast({ title: 'Added to your bag', detail: `${product.value.title}, ${selected.value.title}`, image: mainImage.value })
+    quantity.value = 1
   } catch (err) {
-    error.value = err instanceof Error ? err.message : 'Could not add item to bag'
+    error.value = err instanceof Error ? err.message : 'Could not add this item to your bag'
   } finally {
     adding.value = false
   }
 }
 
-onMounted(async () => {
+async function load() {
   loading.value = true
+  missing.value = false
+  error.value = ''
   try {
-    const slug = String(route.params.slug)
-    const p = await api<ProductDetail>(`/api/v1/storefront/products/${slug}`)
+    const p = await api<ProductDetail>(`/api/v1/storefront/products/${encodeURIComponent(String(route.params.slug))}`)
     product.value = p
-    if (p.images.length) {
-      selectedImageUrl.value = resolveMediaUrl(p.images[0].url)
-    }
-    if (p.variants.length) {
-      const firstAvailable = p.variants.find((v) => v.available_stock > 0) || p.variants[0]
-      selectVariant(firstAvailable)
-    }
+    mainImage.value = resolveMediaUrl(p.images[0]?.url)
+    const first = p.variants.find((v) => v.available_stock > 0) ?? p.variants[0]
+    if (first) selectVariant(first)
+    listProducts({ collection: p.collections?.[0]?.slug, perPage: 5 })
+      .then((d) => (related.value = d.items.filter((r) => r.id !== p.id).slice(0, 4)))
+      .catch(() => {})
   } catch (err) {
-    error.value = err instanceof Error ? err.message : 'Product not found'
+    if (err instanceof ApiError && err.status === 404) missing.value = true
+    else error.value = 'The store did not answer. Check your connection and try again.'
   } finally {
     loading.value = false
   }
-})
+}
+
+onMounted(load)
 </script>
 
 <template>
-  <div class="space-y-8">
-    <router-link to="/" class="bg-btn bg-btn--sm">
-      ← Back to Shop
-    </router-link>
-
-    <div v-if="loading" class="bg-card h-96 animate-pulse opacity-60"></div>
-
-    <div v-else-if="!product" class="bg-card p-10 text-center">
-      <p class="font-bold" style="color: var(--color-candy-pink)">{{ error || 'Product not found.' }}</p>
+  <div class="bg-wrap space-y-10">
+    <div v-if="loading" class="grid lg:grid-cols-2 gap-10" aria-hidden="true">
+      <div class="bg-skeleton bg-blob--lg aspect-square"></div>
+      <div class="space-y-5 pt-6"><div class="bg-skeleton h-14 w-3/4"></div><div class="bg-skeleton h-8 w-1/3"></div><div class="bg-skeleton h-24 w-full"></div></div>
     </div>
 
-    <div v-else class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-      <!-- Left: Product Gallery -->
-      <div class="lg:col-span-6 space-y-4">
-        <div
-          class="bg-card p-3 aspect-square flex items-center justify-center overflow-hidden"
-        >
-          <img
-            v-if="selectedImageUrl"
-            :src="selectedImageUrl"
-            :alt="product.title"
-            class="w-full h-full object-cover rounded-[26px]"
-          />
-          <span v-else class="font-deco text-6xl opacity-25" lang="ko">방울</span>
+    <StateMessage v-else-if="missing" big="404" title="this one popped" text="This product moved or never existed. The shop is still here.">
+      <router-link to="/shop" class="bg-btn bg-btn--primary">Back to the shop</router-link>
+    </StateMessage>
+    <StateMessage v-else-if="!product" big="oops" title="we lost the shop" :text="error">
+      <button type="button" class="bg-btn bg-btn--primary" @click="load">Try again</button>
+    </StateMessage>
+
+    <template v-else>
+      <nav class="text-sm bg-soft" aria-label="Breadcrumb">
+        <router-link to="/shop" class="bg-soft">Shop</router-link>
+        <template v-if="collection"> / <router-link :to="`/c/${collection.slug}`" class="bg-soft">{{ collection.name }}</router-link></template>
+        / {{ product.title }}
+      </nav>
+
+      <div class="grid lg:grid-cols-2 gap-8 lg:gap-16 items-start">
+        <div class="space-y-4">
+          <div ref="photo" class="bg-photo bg-blob--lg">
+            <img v-if="mainImage" :src="mainImage" :alt="`${product.title}, ${selected?.title ?? ''}`" />
+            <span v-else class="absolute inset-0 grid place-items-center font-deco text-6xl opacity-25" lang="ko">방울</span>
+          </div>
+          <div v-if="gallery.length > 1" class="flex flex-wrap gap-3">
+            <button
+              v-for="(url, i) in gallery"
+              :key="url"
+              type="button"
+              class="bg-photo w-20 h-20 rounded-3xl cursor-pointer"
+              :style="{ border: mainImage === url ? '3px solid var(--color-primary)' : '1.5px solid var(--color-hairline)' }"
+              :aria-label="`Photo ${i + 1}`"
+              :aria-pressed="mainImage === url"
+              @click="mainImage = url"
+            >
+              <img :src="url" alt="" />
+            </button>
+          </div>
         </div>
 
-        <div v-if="product.images.length > 1" class="flex flex-wrap gap-3">
-          <button
-            v-for="img in product.images"
-            :key="img.id"
-            type="button"
-            class="w-20 h-20 rounded-2xl overflow-hidden cursor-pointer transition-transform hover:scale-105"
-            :style="{
-              border:
-                selectedImageUrl === resolveMediaUrl(img.url)
-                  ? '2.5px solid var(--color-primary)'
-                  : '1.5px solid var(--color-hairline)',
-            }"
-            @click="selectedImageUrl = resolveMediaUrl(img.url)"
-          >
-            <img :src="resolveMediaUrl(img.url)" :alt="product.title" class="w-full h-full object-cover" />
-          </button>
-        </div>
-      </div>
+        <div class="space-y-6">
+          <div>
+            <p class="text-sm bg-soft">{{ product.brand }}</p>
+            <h1 class="font-deco font-normal leading-[0.96] text-[clamp(42px,6vw,72px)]">{{ product.title.toLowerCase() }}</h1>
+          </div>
 
-      <!-- Right: Product Info & Variant Selector -->
-      <div class="lg:col-span-6 bg-card p-7 sm:p-9 space-y-6">
-        <div>
-          <p
-            v-if="product.brand"
-            class="text-xs font-mono-bangul uppercase tracking-widest mb-2"
-            style="color: var(--color-ink-soft)"
-          >
-            {{ product.brand }}
+          <div v-if="selected" class="flex flex-wrap items-center gap-3">
+            <span class="bg-price text-3xl">{{ formatCents(selected.price_cents) }}</span>
+            <template v-if="onSale(selected)">
+              <s class="text-lg bg-soft">{{ formatCents(selected.compare_at_price_cents!) }}</s>
+              <span class="bg-badge static!">Save {{ formatCents(selected.compare_at_price_cents! - selected.price_cents) }}</span>
+            </template>
+          </div>
+
+          <p v-if="product.description" class="bg-soft whitespace-pre-line">{{ product.description }}</p>
+
+          <fieldset v-if="selected" class="border-0 p-0 space-y-3">
+            <legend class="text-sm font-bold mb-3">Option: {{ selected.title }}</legend>
+            <div class="flex flex-wrap gap-2.5">
+              <button
+                v-for="v in product.variants"
+                :key="v.id"
+                type="button"
+                class="bg-chip"
+                :style="selected.id === v.id ? { borderColor: 'var(--color-primary)', borderWidth: '2px' } : {}"
+                :class="{ 'opacity-45 line-through': v.available_stock <= 0 }"
+                :aria-pressed="selected.id === v.id"
+                @click="selectVariant(v)"
+              >
+                <span v-if="swatchColor(v)" class="w-4 h-4 rounded-full" :style="{ background: swatchColor(v)! }"></span>
+                {{ v.title }}
+              </button>
+            </div>
+          </fieldset>
+
+          <p v-if="selected" class="flex items-center gap-2 text-sm bg-soft">
+            <span class="w-2.5 h-2.5 rounded-full" :style="{ background: selected.available_stock > 0 ? 'var(--color-primary)' : 'var(--color-candy-pink)' }"></span>
+            <span v-if="selected.available_stock <= 0">Sold out</span>
+            <span v-else-if="!left">All {{ selected.available_stock }} in stock are in your bag</span>
+            <span v-else>{{ selected.available_stock }} left in stock</span>
           </p>
-          <h1 class="text-3xl font-bold leading-tight" style="color: var(--color-ink)">
-            {{ product.title }}
-          </h1>
-        </div>
 
-        <div v-if="selectedVariant" class="flex items-baseline gap-3">
-          <span class="text-3xl font-bold font-mono-bangul" style="color: var(--color-primary)">
-            {{ formatCents(selectedVariant.price_cents) }}
-          </span>
-          <span
-            v-if="
-              selectedVariant.compare_at_price_cents &&
-              selectedVariant.compare_at_price_cents > selectedVariant.price_cents
-            "
-            class="text-base line-through font-mono-bangul"
-            style="color: var(--color-ink-soft)"
-          >
-            {{ formatCents(selectedVariant.compare_at_price_cents) }}
-          </span>
-        </div>
-
-        <p
-          v-if="product.description"
-          class="text-sm leading-relaxed whitespace-pre-line"
-          style="color: var(--color-ink-soft)"
-        >
-          {{ product.description }}
-        </p>
-
-        <!-- Variants -->
-        <div v-if="product.variants.length" class="space-y-3">
-          <div class="flex items-center justify-between text-xs font-mono-bangul uppercase tracking-wider">
-            <span style="color: var(--color-ink-soft)">Select Variant</span>
-            <span v-if="selectedVariant" style="color: var(--color-ink-soft)">
-              SKU: {{ selectedVariant.sku }} ·
-              {{
-                selectedVariant.available_stock > 0
-                  ? `${selectedVariant.available_stock} in stock`
-                  : 'Out of stock'
-              }}
-            </span>
-          </div>
-
-          <div class="flex flex-wrap gap-2.5">
-            <button
-              v-for="v in product.variants"
-              :key="v.id"
-              type="button"
-              class="bg-chip"
-              :class="{ 'bg-chip--on': selectedVariant?.id === v.id }"
-              :disabled="v.available_stock <= 0"
-              @click="selectVariant(v)"
-            >
-              <span>{{ v.title }}</span>
+          <div class="bg-buybar">
+            <QtyStepper :quantity="quantity" :max="left" @change="quantity = $event" />
+            <button type="button" class="bg-btn bg-btn--primary flex-1 py-4!" :disabled="!left || adding" @click="add">
+              {{ adding ? 'Adding' : !selected || selected.available_stock <= 0 ? 'Sold out' : left ? `Add to bag, ${formatCents(selected.price_cents * quantity)}` : 'Already in your bag' }}
             </button>
           </div>
+          <p v-if="error" class="text-sm" style="color: var(--color-candy-pink)" role="alert">{{ error }}</p>
+
+          <details v-if="selected" class="py-4" style="border-block: 1px solid var(--color-hairline)">
+            <summary class="font-bold cursor-pointer">Details</summary>
+            <dl class="grid grid-cols-2 gap-2 text-sm bg-soft mb-0">
+              <dt>SKU</dt><dd class="">{{ selected.sku }}</dd>
+              <template v-if="product.brand"><dt>Brand</dt><dd class="">{{ product.brand }}</dd></template>
+            </dl>
+          </details>
+          <p class="text-sm bg-soft">
+            <router-link to="/shipping" class="bg-soft">Shipping</router-link> and <router-link to="/returns" class="bg-soft">returns</router-link>
+          </p>
         </div>
-
-        <!-- Quantity + Add to Bag -->
-        <div class="flex flex-wrap items-center gap-3 pt-2">
-          <div
-            class="inline-flex items-center rounded-full px-2 py-1"
-            style="border: 1.5px solid var(--color-line); background: var(--color-canvas)"
-          >
-            <button
-              type="button"
-              class="w-9 h-9 rounded-full font-bold cursor-pointer"
-              @click="quantity = Math.max(1, quantity - 1)"
-            >
-              −
-            </button>
-            <span class="w-10 text-center font-mono-bangul font-bold">{{ quantity }}</span>
-            <button
-              type="button"
-              class="w-9 h-9 rounded-full font-bold cursor-pointer"
-              @click="quantity = Math.min(selectedVariant?.available_stock || 1, quantity + 1)"
-            >
-              +
-            </button>
-          </div>
-
-          <button
-            type="button"
-            class="bg-btn bg-btn--primary flex-1"
-            :disabled="!canAdd"
-            @click="handleAddToCart"
-          >
-            {{
-              adding
-                ? 'Adding...'
-                : selectedVariant && selectedVariant.available_stock > 0
-                  ? 'Add to Bag'
-                  : 'Sold Out'
-            }}
-          </button>
-        </div>
-
-        <div
-          v-if="feedback"
-          class="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl text-sm"
-          style="background: color-mix(in srgb, var(--color-primary) 18%, transparent)"
-        >
-          <span class="font-bold">{{ feedback }}</span>
-          <button type="button" class="bg-btn bg-btn--primary bg-btn--sm" @click="router.push('/cart')">
-            View Bag →
-          </button>
-        </div>
-
-        <p v-if="error" class="text-sm font-mono-bangul" style="color: var(--color-candy-pink)">
-          {{ error }}
-        </p>
       </div>
-    </div>
+
+      <section v-if="related.length" class="space-y-7 pt-6">
+        <h2 class="bg-title">goes well with</h2>
+        <ProductGrid :products="related" />
+      </section>
+    </template>
   </div>
 </template>

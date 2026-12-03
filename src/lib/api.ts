@@ -119,7 +119,21 @@ export interface OrderDetail {
   payment_external_id: string | null
   payment_payload: Record<string, unknown>
   items: OrderItem[]
+  reservation_expires_at?: string | null
   created_at: string
+}
+
+export interface ShippingRate {
+  service_code: string
+  service_name: string
+  price_cents: number
+  estimated_days: number
+}
+
+export interface ShippingQuote {
+  plugin_slug: string
+  plugin_name: string
+  rates: ShippingRate[]
 }
 
 export interface StoreSettings {
@@ -133,6 +147,15 @@ export interface StoreSettings {
   timezone: string
   weight_unit: string
   dimension_unit: string
+}
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+  ) {
+    super(message)
+  }
 }
 
 export const cart = ref<CartView | null>(null)
@@ -202,7 +225,7 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
     } catch {
       // ignore non-JSON error
     }
-    throw new Error(msg)
+    throw new ApiError(msg, res.status)
   }
 
   const text = await res.text()
@@ -213,19 +236,47 @@ export async function listCollections(): Promise<CollectionDto[]> {
   return api<CollectionDto[]>('/api/v1/storefront/collections')
 }
 
-export async function ensureCart(): Promise<CartView> {
+let settingsRequest: Promise<void> | null = null
+
+/** Fetches store settings once; a failed attempt can be retried. */
+export function loadSettings(): Promise<void> {
+  settingsRequest ??= api<StoreSettings>('/api/v1/storefront/settings')
+    .then((settings) => {
+      storeSettings.value = settings
+      if (settings.store_name) document.title = settings.store_name
+    })
+    .catch(() => {
+      settingsRequest = null
+    })
+  return settingsRequest
+}
+
+let cartRequest: Promise<CartView> | null = null
+
+/** Concurrent callers share one request, so only one cart is ever created. */
+export function ensureCart(): Promise<CartView> {
+  cartRequest ??= loadCart().finally(() => {
+    cartRequest = null
+  })
+  return cartRequest
+}
+
+async function loadCart(): Promise<CartView> {
   const savedId = localStorage.getItem(CART_ID_KEY)
   if (savedId) {
     try {
       const existing = await api<CartView>(`/api/v1/storefront/carts/${savedId}`)
       cart.value = existing
       return existing
-    } catch {
+    } catch (err) {
+      // Only forget the bag when the server says it is gone, never on a network failure.
+      if (!(err instanceof ApiError) || err.status !== 404) throw err
       localStorage.removeItem(CART_ID_KEY)
     }
   }
 
-  const currency = storeSettings.value?.default_currency || 'BRL'
+  await loadSettings()
+  const currency = storeSettings.value?.default_currency || 'USD'
   const created = await api<CartView>('/api/v1/storefront/carts', {
     method: 'POST',
     body: JSON.stringify({ currency }),
@@ -318,18 +369,8 @@ export function logoutCustomer() {
 
 export async function initStorefront() {
   initTheme()
-  try {
-    const settings = await api<StoreSettings>('/api/v1/storefront/settings')
-    storeSettings.value = settings
-    if (settings.store_name) {
-      document.title = settings.store_name
-    }
-  } catch {
-    // fallback to defaults
-  }
-  await refreshCustomer()
-  const savedCartId = localStorage.getItem(CART_ID_KEY)
-  if (savedCartId) {
-    await ensureCart()
+  await Promise.all([loadSettings(), refreshCustomer()])
+  if (localStorage.getItem(CART_ID_KEY)) {
+    await ensureCart().catch(() => {})
   }
 }

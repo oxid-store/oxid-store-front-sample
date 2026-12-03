@@ -17,6 +17,18 @@ Built with **Vue 3 + TypeScript + Vite + Tailwind CSS v4**, this starter comes r
 - **Vibe-Coder Kit:** 1-file rebranding in [`src/store.config.ts`](./src/store.config.ts), copy-paste AI prompts in [`VIBE_CODING.md`](./VIBE_CODING.md), and strict Headless API rules in [`AGENTS.md`](./AGENTS.md).
 - **Dual-Mode Deploy:** Upload a `.zip` straight into **OxidStore Admin (`/admin/storefront`)** or deploy externally to **Vercel / Cloudflare Pages / Netlify**.
 
+## Pages
+
+Home, shop (`/shop`), collection (`/c/:slug`), product (`/p/:slug`), bag, checkout, account, 404 and the footer pages edited in [`src/content/pages.ts`](./src/content/pages.ts). Menu, search and bag open as overlays. The design source is in [`design/`](./design/README.md).
+
+## Sample catalog images
+
+With products already created in your store, upload the sample images using an MCP token with the `catalog` scope (needs an OxidStore with `POST /api/v1/mcp/media`):
+
+```bash
+OXID_MCP_TOKEN=your_token python3 scripts/upload-images.py
+```
+
 ## Quick Start
 
 Make sure you have an OxidStore backend running locally (`http://localhost:5150`) or remotely.
