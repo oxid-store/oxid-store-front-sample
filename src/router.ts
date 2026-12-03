@@ -5,18 +5,32 @@ import ProductView from './views/ProductView.vue'
 import CartView from './views/CartView.vue'
 import CheckoutView from './views/CheckoutView.vue'
 import AccountView from './views/AccountView.vue'
+import InfoView from './views/InfoView.vue'
+import CatalogView from './views/CatalogView.vue'
+import NotFoundView from './views/NotFoundView.vue'
+import { INFO_PAGES } from './content/pages'
 
 const router = createRouter({
   history: createWebHistory('/'),
   routes: [
     { path: '/', name: 'home', component: HomeView },
+    { path: '/shop', name: 'shop', component: CatalogView },
+    { path: '/c/:slug', name: 'collection', component: CatalogView },
     { path: '/p/:slug', name: 'product', component: ProductView },
     { path: '/cart', name: 'cart', component: CartView },
     { path: '/checkout', name: 'checkout', component: CheckoutView },
     { path: '/account', name: 'account', component: AccountView },
+    ...INFO_PAGES.map((page) => ({
+      path: `/${page.slug}`,
+      name: page.slug,
+      component: InfoView,
+      meta: { slug: page.slug },
+    })),
+    { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFoundView },
   ],
-  scrollBehavior() {
-    return { top: 0 }
+  scrollBehavior(to, from) {
+    // Typing a new search or filter keeps the scroll position.
+    return to.path === from.path ? false : { top: 0 }
   },
 })
 

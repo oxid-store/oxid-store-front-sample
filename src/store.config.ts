@@ -31,13 +31,55 @@ export const STORE_CONFIG = {
 
   hero: {
     hangulSeal: '방울',
-    eyebrow: 'SWEET & SOUR DROP · NEW SEASON',
     headline: 'fresh drops, zero friction.',
-    subtitle:
-      'Built on OxidStore Headless API — fast Rust checkout, real-time stock, per-variant photos, and coupons out of the box.',
-    ctaLabel: 'Browse Catalog',
+    subtitle: 'Bright everyday things in small batches. New colours land every Friday.',
+    ctaLabel: 'Shop the drop',
+    /** Floating products. `slug` links to a real product and shows its live price; `art` lives in /public/art. */
+    features: [
+      { slug: 'soda-pop-bottle', art: '/art/bottle.png' },
+      { slug: 'lime-fizz-cap', art: '/art/cap.png' },
+      { slug: 'candy-drop-tee', art: '/art/tee.png' },
+    ],
   },
 
-  announcement: 'FREE SHIPPING OVER $100 · USE COUPON CODE AT CART',
+  announcement: 'USE COUPON YUJA15 FOR 15% OFF',
+  /** Scrolling band under the hero. Empty list hides it. */
+  marquee: ['New drop every Friday', 'Use YUJA15 for 15% off', 'Bright things, small batches'],
+
+  /** Promo banner on the home page. Set to `null` to hide. The coupon must exist in OxidStore. */
+  promo: {
+    title: 'sweet yuja week',
+    text: '15% off everything yellow, sour and shiny.',
+    code: 'YUJA15',
+    art: '/collections/home.png',
+  } as null | { title: string; text: string; code: string; art: string },
+
+  perks: [
+    { title: 'Live stock', text: 'What you see is what is left. Sold out items say so before you add them.' },
+    { title: 'Bag that stays', text: 'Close the tab and come back. Your bag is saved, signed in or not.' },
+    { title: 'Quick checkout', text: 'Email, address, payment. Your items are held while you pay.' },
+  ],
+
+  /**
+   * Colour and tile art per collection slug. OxidStore collections have no image field, so
+   * unlisted slugs get a colour from the palette and the cover of their first product.
+   */
+  collections: {
+    drinkware: { color: '#3DE0FF', art: '/collections/drinkware.png' },
+    wear: { color: '#FF4FA3', art: '/collections/wear.png' },
+    carry: { color: '#FFE14A', art: '/collections/carry.png' },
+    sound: { color: '#9B7BFF', art: '/collections/sound.png' },
+    home: { color: '#FF9A3D', art: '/collections/home.png' },
+  } as Record<string, { color: string; art?: string }>,
+
+  /**
+   * Free shipping progress bar in the bag, in integer cents. Keep `null` unless your shipping
+   * rules really give free shipping above this amount.
+   */
+  freeShippingCents: null as number | null,
+
+  /** Your dispatch ZIP. Required to quote rates from an active OxidStore shipping plugin. */
+  shippingOriginZip: '',
+
   footerTagline: 'Crafted with Bangul · Powered by OxidStore',
 }

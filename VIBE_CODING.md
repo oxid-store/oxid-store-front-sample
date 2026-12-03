@@ -22,8 +22,11 @@ Open [`src/store.config.ts`](./src/store.config.ts) to customize:
 | :--- | :--- |
 | Brand copy, flavor, hero text, promo bar | `src/store.config.ts` |
 | Colors, bubble glow, fonts, card radii | `src/styles/bangul.css` |
-| Header, navigation, footer, flavor switcher | `src/App.vue` |
-| Home hero, search bar, collection chips, product grid | `src/views/HomeView.vue` |
+| App layout | `src/App.vue` |
+| Header, footer, menus, search, bag sheet, product cards | `src/components/` |
+| Footer pages text | `src/content/pages.ts` |
+| Home hero, collections, product grid, promo banner | `src/views/HomeView.vue` |
+| Shop and collection listing | `src/views/CatalogView.vue` |
 | Product gallery, per-variant image swap, SKU selector | `src/views/ProductView.vue` |
 | Shopping bag, quantities, coupon input | `src/views/CartView.vue` |
 | Shipping address, payment methods, checkout | `src/views/CheckoutView.vue` |
@@ -56,7 +59,7 @@ Copy any of these into your AI coding tool to customize your store instantly:
 ```bash
 npm run build:zip
 ```
-Upload the generated `storefront-theme.zip` in **OxidStore Admin → Storefront (`/admin/storefront`)**. Your custom storefront goes live at `/` immediately — zero restarts, and OxidStore Core updates never overwrite it.
+Upload the generated `storefront-theme.zip` in **OxidStore Admin → Storefront (`/admin/storefront`)**. Your custom storefront goes live at `/` immediately — zero restarts, and OxidStore Core updates never overwrite it. The GitHub workflow **Storefront ZIP** builds the same file (see [README](./README.md)).
 
 ### Option B — Deploy Externally (Vercel / Cloudflare Pages / Netlify)
 Set `VITE_API_URL=https://api.yourstore.com` in your hosting provider's environment variables, build with `npm run build`, and publish `dist/`.
