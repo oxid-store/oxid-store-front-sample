@@ -147,6 +147,8 @@ export interface StoreSettings {
   timezone: string
   weight_unit: string
   dimension_unit: string
+  show_cookie_notice?: boolean
+  tracking_scripts?: import('./privacy').TrackingScript[]
 }
 
 export class ApiError extends Error {

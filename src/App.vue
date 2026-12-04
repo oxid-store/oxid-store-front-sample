@@ -2,6 +2,7 @@
 import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import CartSheet from './components/CartSheet.vue'
+import CookieNotice from './components/CookieNotice.vue'
 import MegaMenu from './components/MegaMenu.vue'
 import MobileMenu from './components/MobileMenu.vue'
 import SearchOverlay from './components/SearchOverlay.vue'
@@ -29,6 +30,7 @@ watch(() => route.fullPath, closeOverlay)
 
     <SiteFooter v-if="!focused" />
     <ToastHost />
+    <CookieNotice />
     <Transition name="overlay">
       <CartSheet v-if="overlay === 'bag'" />
       <MegaMenu v-else-if="overlay === 'menu'" />
