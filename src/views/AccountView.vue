@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref, watch } from 'vue'
+import AccountAfterSales from '../components/AccountAfterSales.vue'
 import AccountPrivacy from '../components/AccountPrivacy.vue'
 import { api, customer, formatCents, logoutCustomer, saveCustomerAuth, storeSettings, type AuthResponse, type OrderDetail, type Paginated } from '../lib/api'
 
@@ -95,6 +96,7 @@ onMounted(loadOrders)
           <p v-if="o.status === 'pending_payment' && o.payment_payload?.copy_paste" class="">
             <code class="block text-xs break-all select-all rounded-2xl p-3" style="background: var(--color-canvas)">{{ o.payment_payload.copy_paste }}</code>
           </p>
+          <AccountAfterSales :order="o" />
         </div>
       </article>
       <AccountPrivacy />
