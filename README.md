@@ -19,7 +19,7 @@ Built with **Vue 3 + TypeScript + Vite + Tailwind CSS v4**, this starter comes r
 
 ## Pages
 
-Home, shop (`/shop`), collection (`/c/:slug`), product (`/p/:slug`), bag, checkout, account, 404 and the footer pages edited in [`src/content/pages.ts`](./src/content/pages.ts). Menu, search and bag open as overlays. The design source is in [`design/`](./design/README.md).
+Home, shop (`/shop`), collection (`/c/:slug`), product (`/p/:slug`), bag, checkout, account, password recovery, 404 and the footer pages edited in [`src/content/pages.ts`](./src/content/pages.ts). Menu, search and bag open as overlays. The design source is in [`design/`](./design/README.md).
 
 ## Sample catalog images
 
