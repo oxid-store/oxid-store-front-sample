@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref, watch } from 'vue'
+import AccountPrivacy from '../components/AccountPrivacy.vue'
 import { api, customer, formatCents, logoutCustomer, saveCustomerAuth, storeSettings, type AuthResponse, type OrderDetail, type Paginated } from '../lib/api'
 
 const mode = ref<'login' | 'register'>('login')
@@ -96,6 +97,7 @@ onMounted(loadOrders)
           </p>
         </div>
       </article>
+      <AccountPrivacy />
     </template>
 
     <div v-else class="grid lg:grid-cols-2 gap-8 lg:gap-16 items-center">
