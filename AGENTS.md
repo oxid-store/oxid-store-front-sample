@@ -40,3 +40,9 @@ This repository is a custom Storefront built on the **Bangul (`방울`)** design
 ## Theme version (`public/theme.json`)
 
 OxidStore requires `theme.json` next to `index.html`: `slug`, `name`, `version` (SemVer) and an optional `min_oxidstore_version`. Bump `version` before every upload that changes the theme: the same version with different content is refused. The Admin keeps previous versions for rollback.
+
+## After-sales
+
+`src/components/AccountAfterSales.vue` shows tracking, returns and refunds of an order through
+`/api/v1/storefront/orders/{id}/after-sales`. Keep it in the order view. Offer returns only for
+delivered orders; the server checks quantities and ownership.
