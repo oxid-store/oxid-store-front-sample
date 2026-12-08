@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { api, cart, customer, ensureCart, formatCents, type OrderDetail, type PaymentMethod, type ShippingQuote, type ShippingRate } from '../lib/api'
 import CartLines from '../components/CartLines.vue'
 import CartSummary from '../components/CartSummary.vue'
@@ -8,6 +8,26 @@ import { STORE_CONFIG } from '../store.config'
 
 const methods = ref<PaymentMethod[]>([])
 const payment = ref('')
+const method = ref('')
+const payerName = ref('')
+const payerDocument = ref('')
+const METHOD_LABELS: Record<string, string> = { pix: 'Pix', boleto: 'Boleto', credit_card: 'Credit card' }
+const currentPayment = computed(() => methods.value.find((m) => m.slug === payment.value))
+// A plugin with several ways to pay starts on its first one.
+watch(currentPayment, (plugin) => (method.value = plugin?.methods?.[0] ?? ''), { immediate: true })
+
+/** CPF and CNPJ with the mask as the customer types; the server checks the digits. */
+function maskDocument(raw: string): string {
+  const d = raw.replace(/\D/g, '').slice(0, 14)
+  if (d.length <= 11) {
+    return d.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2')
+  }
+  return d
+    .replace(/(\d{2})(\d)/, '$1.$2')
+    .replace(/(\d{3})(\d)/, '$1.$2')
+    .replace(/(\d{3})(\d)/, '$1/$2')
+    .replace(/(\d{4})(\d{1,2})$/, '$1-$2')
+}
 type RateOption = ShippingRate & { plugin_slug: string }
 const rates = ref<RateOption[]>([])
 const rate = ref<RateOption | null>(null)
@@ -27,6 +47,13 @@ const total = computed(() => (cart.value?.total_cents ?? cart.value?.subtotal_ce
 const paid = computed(() => Boolean(order.value && !['pending_payment', 'canceled'].includes(order.value.status)))
 const step = computed(() => (!order.value ? 0 : paid.value ? 2 : 1))
 const code = computed(() => String(order.value?.payment_payload?.copy_paste ?? ''))
+const payload = (key: string) => String(order.value?.payment_payload?.[key] ?? '')
+// The QR code arrives as base64 PNG; only that is accepted, so nothing else can be injected.
+const qrImage = computed(() => (/^[A-Za-z0-9+/=]{100,}$/.test(payload('qr_code_image')) ? `data:image/png;base64,${payload('qr_code_image')}` : ''))
+const digitableLine = computed(() => payload('digitable_line'))
+const boletoUrl = computed(() => (payload('boleto_url').startsWith('https://') ? payload('boleto_url') : ''))
+const paymentUrl = computed(() => (payload('payment_url').startsWith('https://') ? payload('payment_url') : ''))
+const awaitingPayment = computed(() => order.value?.status === 'pending_payment' && Boolean(code.value || digitableLine.value || boletoUrl.value || paymentUrl.value))
 const expires = computed(() => {
   const at = order.value?.reservation_expires_at
   return at ? new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''
@@ -68,6 +95,9 @@ async function submit() {
       body: JSON.stringify({
         cart_id: cart.value.id,
         payment_plugin_id: payment.value || undefined,
+        payment_method: method.value || undefined,
+        customer_name: currentPayment.value?.requires_document ? payerName.value : undefined,
+        customer_document: currentPayment.value?.requires_document ? payerDocument.value : undefined,
         customer_email: email,
         // The server prices the chosen service itself. `shipping_cents` is only read by
         // OxidStore 0.0.3-alpha and older.
@@ -165,11 +195,20 @@ onBeforeUnmount(() => window.clearInterval(poll))
         <div class="flex justify-between text-lg font-bold pt-3" style="border-top: 1px solid var(--color-hairline)"><span>{{ paid ? 'Total paid' : 'Total' }}</span><span class="bg-price">{{ formatCents(order.total_cents) }}</span></div>
       </div>
 
-      <div v-if="code && order.status === 'pending_payment'" class="bg-card p-6 space-y-4">
-        <p class="text-sm font-bold">Copy and paste this payment code</p>
-        <code class="block text-xs break-all select-all rounded-3xl p-4 text-left" style="background: var(--color-canvas)">{{ code }}</code>
+      <div v-if="awaitingPayment" class="bg-card p-6 space-y-4">
+        <img v-if="qrImage" :src="qrImage" alt="Pix QR code" width="200" height="200" class="mx-auto rounded-3xl" />
+        <template v-if="code">
+          <p class="text-sm font-bold">Copy and paste this payment code</p>
+          <code class="block text-xs break-all select-all rounded-3xl p-4 text-left" style="background: var(--color-canvas)">{{ code }}</code>
+        </template>
+        <template v-if="digitableLine">
+          <p class="text-sm font-bold">Boleto number</p>
+          <code class="block text-xs break-all select-all rounded-3xl p-4 text-left" style="background: var(--color-canvas)">{{ digitableLine }}</code>
+        </template>
         <div class="flex flex-wrap justify-center gap-3">
-          <button type="button" class="bg-btn bg-btn--primary" @click="copy">{{ copied ? 'Code copied' : 'Copy code' }}</button>
+          <button v-if="code" type="button" class="bg-btn bg-btn--primary" @click="copy">{{ copied ? 'Code copied' : 'Copy code' }}</button>
+          <a v-if="boletoUrl" :href="boletoUrl" target="_blank" rel="noopener noreferrer" class="bg-btn bg-btn--primary">Open the boleto</a>
+          <a v-if="paymentUrl && !code && !boletoUrl" :href="paymentUrl" target="_blank" rel="noopener noreferrer" class="bg-btn bg-btn--primary">Go to payment</a>
           <button v-if="order.payment_plugin_id === 'pix-mock'" type="button" class="bg-btn" :disabled="confirming" @click="simulatePayment">
             {{ confirming ? 'Confirming' : 'Simulate payment (test)' }}
           </button>
@@ -216,6 +255,16 @@ onBeforeUnmount(() => window.clearInterval(poll))
             <input v-model="payment" type="radio" :value="m.slug" style="accent-color: var(--color-primary)" />
             <strong>{{ m.name }}</strong>
           </label>
+          <div v-if="currentPayment?.methods?.length" class="flex flex-wrap gap-2" role="radiogroup" aria-label="How to pay">
+            <label v-for="option in currentPayment.methods" :key="option" class="bg-chip cursor-pointer" :class="{ 'bg-chip--on': method === option }" :style="method === option ? 'background: var(--color-primary); color: var(--color-on-primary)' : ''">
+              <input v-model="method" type="radio" :value="option" class="sr-only" />
+              {{ METHOD_LABELS[option] ?? option }}
+            </label>
+          </div>
+          <div v-if="currentPayment?.requires_document" class="grid sm:grid-cols-2 gap-3">
+            <input v-model="payerName" class="bg-field" required maxlength="150" placeholder="Name of the payer" aria-label="Name of the payer" autocomplete="name" />
+            <input :value="payerDocument" class="bg-field" required inputmode="numeric" placeholder="CPF or CNPJ" aria-label="CPF or CNPJ" autocomplete="off" @input="payerDocument = maskDocument(($event.target as HTMLInputElement).value)" />
+          </div>
         </fieldset>
         <button type="submit" class="bg-btn bg-btn--primary w-full py-5! text-base!" :disabled="submitting || quoting || !payment">
           {{ submitting ? 'Placing order' : `Place order, ${formatCents(total)}` }}
