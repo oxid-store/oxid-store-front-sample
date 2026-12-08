@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { storeSettings } from '../lib/api'
+import { preferencesOpen } from '../lib/privacy'
 import { INFO_GROUPS } from '../content/pages'
 import { STORE_CONFIG } from '../store.config'
 </script>
@@ -23,6 +24,7 @@ import { STORE_CONFIG } from '../store.config'
       <p class="text-center font-deco leading-none whitespace-nowrap text-[12vw] xl:text-[150px]" style="color: var(--color-primary)" aria-hidden="true">pop pop pop!</p>
       <div class="flex flex-wrap justify-between gap-3 text-xs bg-soft">
         <span>{{ STORE_CONFIG.footerTagline }}</span>
+        <button type="button" class="underline cursor-pointer" @click="preferencesOpen = true">Cookie preferences</button>
         <span>Prices in {{ storeSettings?.default_currency || 'USD' }}</span>
       </div>
     </div>

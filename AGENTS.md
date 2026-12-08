@@ -16,7 +16,8 @@ This repository is a custom Storefront built on the **Bangul (`방울`)** design
 
 - Address forms start with the ZIP or postal code.
 - Password recovery: `/account/forgot-password` and `/account/reset-password?token=...`. OxidStore e-mails the second path, so every theme must provide it.
-- This storefront stays on Vue. Search and AI crawler metadata (SEO/GEO) is planned to be rendered by the OxidStore core into `index.html`, so no server-side rendering framework is needed. It is not available yet.
+- This storefront stays on Vue. The OxidStore core writes search and AI metadata into `index.html`, so no server-side rendering framework is needed. Keep `<div id="app"></div>` empty and keep the `/p/:slug` and `/c/:slug` routes.
+- Privacy: tracking scripts load only through `src/lib/privacy.ts`, after consent. Never add analytics tags to `index.html`. `/privacy` and `/terms` show the text written in the Admin.
 
 ## Bangul Design System Quick Reference
 
