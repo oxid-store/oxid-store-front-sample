@@ -35,6 +35,10 @@ This repository is a custom Storefront built on the **Bangul (`방울`)** design
 - `POST /api/v1/storefront/shipping/rates` quotes services. Checkout sends `shipping_service_code` and `shipping_plugin_slug`; the server calculates shipping and discounts.
 - `POST /api/v1/storefront/auth/register`, `POST .../auth/login`, `GET .../auth/me`, `GET /api/v1/storefront/orders`
 
+## Store e-mails (`public/emails/`)
+
+`emails/<key>.html` replaces the look of the store's e-mail with that key (see the README for keys and variables); `_layout.html` wraps them with `{content}`. Only `{variables}` are replaced, with escaped values; use `{link_attr}`-style names inside attributes. Keep inline CSS and tables for mail clients, and keep the Bangul palette (`#f4f9e6`, `#fcfff2`, `#17261d`, `#c6ff1f`, candy `#ff4fa3` `#3de0ff` `#ffe14a`). The folder is never served to visitors.
+
 ## Theme version (`public/theme.json`)
 
 OxidStore requires `theme.json` next to `index.html`: `slug`, `name`, `version` (SemVer) and an optional `min_oxidstore_version`. Bump `version` before every upload that changes the theme: the same version with different content is refused. The Admin keeps previous versions for rollback.
