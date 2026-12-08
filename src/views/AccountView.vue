@@ -113,6 +113,7 @@ onMounted(loadOrders)
         <input v-model="form.email" class="bg-field" type="email" required placeholder="Email address" aria-label="Email address" autocomplete="email" />
         <input v-model="form.password" class="bg-field" type="password" required minlength="8" placeholder="Password, 8 characters or more" aria-label="Password" :autocomplete="mode === 'login' ? 'current-password' : 'new-password'" />
         <button type="submit" class="bg-btn bg-btn--primary w-full py-4!" :disabled="busy">{{ busy ? 'Please wait' : mode === 'login' ? 'Sign in' : 'Create account' }}</button>
+        <router-link v-if="mode === 'login'" to="/account/forgot-password" class="block text-sm underline bg-soft">Forgot your password?</router-link>
         <p class="text-xs bg-soft">Your bag comes with you when you sign in.</p>
       </form>
     </div>
