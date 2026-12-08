@@ -78,6 +78,17 @@ The **Storefront ZIP** workflow builds the theme on every push to `main` and on 
 - **Full Storefront API Guide:** [oxid-store.github.io/oxid-store/STOREFRONT_GUIDE.html](https://oxid-store.github.io/oxid-store/STOREFRONT_GUIDE.html)
 - **Security Guide:** [oxid-store.github.io/oxid-store/SECURITY.html](https://oxid-store.github.io/oxid-store/SECURITY.html)
 
+## Store e-mails (`public/emails/`)
+
+The theme brings the look of the e-mails the store sends: order updates, downloads, subscription notices, password reset and the sign-in code, in the Bangul style (cream card, lime pills, candy dots, Bagel Fat One headings). OxidStore reads `emails/<key>.html` from the active theme and replaces only the `{variables}`; nothing in a file runs. A message without a file uses the wording edited in the Admin.
+
+- `_layout.html` wraps every other file; the file goes where `{content}` is.
+- The keys are the file names: `order.pending_payment`, `order.paid`, `order.shipped`, `order.delivered`, `order.canceled`, `downloads`, `subscription.past_due`, `subscription.suspended`, `subscription.canceled`, `password_reset`, `sign_in_code`, `test`.
+- Variables: `{order}`, `{total}`, `{plan}`, `{code}`, `{link}`, `{downloads}` (each message has its own), and `{store}`, `{logo}`, `{logo_url}`, `{color}`, `{subject}`, `{extra}` (tracking code or download links) everywhere. Inside an attribute such as `href`, use the `_attr` form: `{link_attr}`.
+- Write for mail clients: inline CSS and tables, no style sheets, no `flex`. Web fonts only reach clients that load them; the others fall back to a system font.
+- The text is in Portuguese. For another language, edit the files. The subject and the plain-text part come from the Admin.
+- Delete a file to go back to the Admin's wording for that message. The Admin's **E-mails** page shows which messages come from the theme and previews them.
+
 ## Theme version (`public/theme.json`)
 
 OxidStore requires `theme.json` next to `index.html`: `slug`, `name`, `version` (SemVer) and an optional `min_oxidstore_version`. Bump `version` before every upload that changes the theme: the same version with different content is refused. The Admin keeps previous versions for rollback.
