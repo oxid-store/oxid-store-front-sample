@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { formatCents, type ProductDetail } from '../lib/api'
+import FavoriteButton from './FavoriteButton.vue'
 import { cheapestVariant, coverImage, isSoldOut, onSale } from '../lib/catalog'
 
 const props = defineProps<{ product: ProductDetail }>()
@@ -14,6 +15,7 @@ const cover = computed(() => coverImage(props.product))
     <div class="bg-photo bg-blob">
       <img v-if="cover" :src="cover" :alt="product.title" loading="lazy" />
       <span v-else class="absolute inset-0 grid place-items-center font-deco text-4xl opacity-30" lang="ko">방울</span>
+      <span class="absolute top-2 right-2 z-10"><FavoriteButton :slug="product.slug" :title="product.title" /></span>
       <span v-if="soldOut" class="bg-badge bg-badge--out">Sold out</span>
       <span v-else-if="onSale(variant)" class="bg-badge">Sale</span>
     </div>

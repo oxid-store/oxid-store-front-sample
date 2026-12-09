@@ -1,25 +1,28 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref, watch } from 'vue'
-import { api, customer, formatCents, logoutCustomer, saveCustomerAuth, storeSettings, type AuthResponse, type OrderDetail, type Paginated } from '../lib/api'
+import { api, customer, formatCents, formatDate, logoutCustomer, saveCustomerAuth, statusMeta, type AuthResponse, type OrderDetail, type Paginated } from '../lib/api'
+import AccountSubscriptions from '../components/account/AccountSubscriptions.vue'
+import AddressBook from '../components/account/AddressBook.vue'
+import PrivacyForm from '../components/account/PrivacyForm.vue'
+import ProfileForm from '../components/account/ProfileForm.vue'
+import SecurityForm from '../components/account/SecurityForm.vue'
 
 const mode = ref<'login' | 'register'>('login')
 const orders = ref<OrderDetail[]>([])
-const open = ref('')
 const loadingOrders = ref(false)
 const busy = ref(false)
 const error = ref('')
 const form = reactive({ name: '', email: '', password: '' })
 
-const STATUS: Record<string, [string, string]> = {
-  pending_payment: ['Waiting for payment', '#FFE14A'],
-  paid: ['Paid', '#C6FF1F'],
-  processing: ['Preparing', '#3DE0FF'],
-  shipped: ['Shipped', '#3DE0FF'],
-  delivered: ['Delivered', '#C6FF1F'],
-  canceled: ['Canceled', '#FF4FA3'],
-}
-const status = (s: string) => STATUS[s] ?? [s, '#9DB3A5']
-const date = (iso: string) => new Date(iso).toLocaleDateString(storeSettings.value?.default_locale, { day: 'numeric', month: 'long', year: 'numeric' })
+const TABS = [
+  ['orders', 'Orders'],
+  ['addresses', 'Addresses'],
+  ['details', 'My details'],
+  ['password', 'Password'],
+  ['subscriptions', 'Subscriptions'],
+  ['privacy', 'Privacy'],
+] as const
+const tab = ref<(typeof TABS)[number][0]>('orders')
 
 async function loadOrders() {
   if (!customer.value) return
@@ -73,35 +76,32 @@ onMounted(loadOrders)
         </div>
         <button type="button" class="bg-btn bg-btn--sm" @click="signOut">Sign out</button>
       </div>
-      <div v-if="loadingOrders" class="bg-skeleton bg-blob h-28"></div>
-      <div v-else-if="!orders.length" class="bg-card p-12 text-center space-y-4">
-        <p class="bg-soft">No orders yet.</p>
-        <router-link to="/shop" class="bg-btn bg-btn--primary">Shop the drop</router-link>
-      </div>
-      <article v-for="o in orders" :key="o.id" class="bg-card p-5 sm:p-6 space-y-4">
-        <div class="flex flex-wrap items-center gap-4">
-          <div class="mr-auto"><h2 class="text-lg">{{ o.order_number }}</h2><p class="text-sm bg-soft">{{ date(o.created_at) }}</p></div>
-          <span class="flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-bold" :style="{ border: `1.5px solid ${status(o.status)[1]}` }">
-            <span class="w-2 h-2 rounded-full" :style="{ background: status(o.status)[1] }"></span>{{ status(o.status)[0] }}
-          </span>
-          <strong class="bg-price text-xl">{{ formatCents(o.total_cents) }}</strong>
-          <button type="button" class="bg-btn bg-btn--sm" :aria-expanded="open === o.id" @click="open = open === o.id ? '' : o.id">{{ open === o.id ? 'Hide order' : 'View order' }}</button>
+      <nav class="flex flex-wrap gap-2" aria-label="Account sections">
+        <button v-for="[id, label] in TABS" :key="id" type="button" class="bg-chip" :class="{ 'bg-chip--on': tab === id }" :aria-pressed="tab === id" @click="tab = id">{{ label }}</button>
+      </nav>
+
+      <template v-if="tab === 'orders'">
+        <div v-if="loadingOrders" class="bg-skeleton bg-blob h-28"></div>
+        <div v-else-if="!orders.length" class="bg-card p-12 text-center space-y-4">
+          <p class="bg-soft">No orders yet.</p>
+          <router-link to="/shop" class="bg-btn bg-btn--primary">Shop the drop</router-link>
         </div>
-        <div v-if="open === o.id" class="space-y-2 text-sm pt-4" style="border-top: 1px solid var(--color-hairline)">
-          <div v-for="item in o.items" :key="item.id" class="flex justify-between gap-4"><span class="bg-soft">{{ item.quantity }} × {{ item.title_snapshot }}</span><span>{{ formatCents(item.unit_price_cents * item.quantity) }}</span></div>
-          <div v-if="o.discount_cents" class="flex justify-between"><span class="bg-soft">Discount</span><span class="bg-price">−{{ formatCents(o.discount_cents) }}</span></div>
-          <div v-if="o.shipping_cents" class="flex justify-between"><span class="bg-soft">Shipping</span><span>{{ formatCents(o.shipping_cents) }}</span></div>
-          <p v-if="o.status === 'pending_payment' && o.payment_payload?.copy_paste" class="">
-            <code class="block text-xs break-all select-all rounded-2xl p-3" style="background: var(--color-canvas)">{{ o.payment_payload.copy_paste }}</code>
-          </p>
-          <p v-if="o.status === 'pending_payment' && o.payment_payload?.digitable_line" class="">
-            <code class="block text-xs break-all select-all rounded-2xl p-3" style="background: var(--color-canvas)">{{ o.payment_payload.digitable_line }}</code>
-          </p>
-          <p v-if="o.status === 'pending_payment' && String(o.payment_payload?.boleto_url ?? o.payment_payload?.payment_url ?? '').startsWith('https://')" class="">
-            <a :href="String(o.payment_payload.boleto_url ?? o.payment_payload.payment_url)" target="_blank" rel="noopener noreferrer" class="bg-btn bg-btn--primary">Pay this order</a>
-          </p>
-        </div>
-      </article>
+        <article v-for="o in orders" :key="o.id" class="bg-card p-5 sm:p-6">
+          <div class="flex flex-wrap items-center gap-4">
+            <div class="mr-auto"><h2 class="text-lg">{{ o.order_number }}</h2><p class="text-sm bg-soft">{{ formatDate(o.created_at) }}</p></div>
+            <span class="bg-pill" :style="{ borderColor: statusMeta(o.status)[1] }">
+              <span class="w-2 h-2 rounded-full" :style="{ background: statusMeta(o.status)[1] }"></span>{{ statusMeta(o.status)[0] }}
+            </span>
+            <strong class="bg-price text-xl">{{ formatCents(o.total_cents) }}</strong>
+            <router-link :to="`/orders/${o.id}`" class="bg-btn bg-btn--sm" :class="{ 'bg-btn--primary': o.status === 'pending_payment' }">{{ o.status === 'pending_payment' ? 'Pay this order' : 'View order' }}</router-link>
+          </div>
+        </article>
+      </template>
+      <AddressBook v-else-if="tab === 'addresses'" />
+      <ProfileForm v-else-if="tab === 'details'" />
+      <SecurityForm v-else-if="tab === 'password'" />
+      <AccountSubscriptions v-else-if="tab === 'subscriptions'" />
+      <PrivacyForm v-else />
     </template>
 
     <div v-else class="grid lg:grid-cols-2 gap-8 lg:gap-16 items-center">

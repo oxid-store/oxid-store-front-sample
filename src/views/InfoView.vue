@@ -1,15 +1,34 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { storeSettings } from '../lib/api'
 import { INFO_PAGES } from '../content/pages'
+import { legalPage, textBlocks, type LegalPage } from '../lib/privacy'
+import TextBlocks from '../components/TextBlocks.vue'
 
 const route = useRoute()
 const page = computed(() => INFO_PAGES.find((p) => p.slug === route.meta.slug))
+
+// The legal pages are written in the OxidStore Admin; the text in `content/pages` is only the fallback.
+const LEGAL = ['privacy', 'terms']
+const legal = ref<LegalPage | null>(null)
+watch(
+  () => route.meta.slug,
+  async (slug) => {
+    legal.value = LEGAL.includes(String(slug)) ? await legalPage(String(slug)).catch(() => null) : null
+  },
+  { immediate: true },
+)
+const legalBlocks = computed(() => textBlocks(legal.value?.content ?? ''))
 </script>
 
 <template>
-  <article v-if="page" class="bg-wrap max-w-3xl! space-y-8">
+  <article v-if="legal" class="bg-wrap max-w-3xl! space-y-8">
+    <h1 class="font-deco text-5xl sm:text-6xl leading-none" style="color: var(--color-ink)">{{ legal.title }}</h1>
+    <div class="bg-card p-7 sm:p-10"><TextBlocks :blocks="legalBlocks" /></div>
+  </article>
+
+  <article v-else-if="page" class="bg-wrap max-w-3xl! space-y-8">
     <header class="space-y-3">
       <h1 class="font-deco text-5xl sm:text-6xl leading-none" style="color: var(--color-ink)">
         {{ page.title }}

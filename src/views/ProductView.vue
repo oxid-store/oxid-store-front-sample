@@ -4,6 +4,9 @@ import { useRoute } from 'vue-router'
 import { addToCart, api, ApiError, cart, formatCents, resolveMediaUrl, type ProductDetail, type VariantDto } from '../lib/api'
 import { listProducts, onSale, swatchColor } from '../lib/catalog'
 import { popToBag, showToast } from '../lib/ui'
+import FavoriteButton from '../components/FavoriteButton.vue'
+import SubscribeBox from '../components/SubscribeBox.vue'
+import { rememberViewed } from '../lib/saved'
 import ProductGrid from '../components/ProductGrid.vue'
 import QtyStepper from '../components/QtyStepper.vue'
 import StateMessage from '../components/StateMessage.vue'
@@ -60,6 +63,7 @@ async function load() {
   try {
     const p = await api<ProductDetail>(`/api/v1/storefront/products/${encodeURIComponent(String(route.params.slug))}`)
     product.value = p
+    rememberViewed(p.slug)
     mainImage.value = resolveMediaUrl(p.images[0]?.url)
     const first = p.variants.find((v) => v.available_stock > 0) ?? p.variants[0]
     if (first) selectVariant(first)
@@ -167,8 +171,10 @@ onMounted(load)
             <button type="button" class="bg-btn bg-btn--primary flex-1 py-4!" :disabled="!left || adding" @click="add">
               {{ adding ? 'Adding' : !selected || selected.available_stock <= 0 ? 'Sold out' : left ? `Add to bag, ${formatCents(selected.price_cents * quantity)}` : 'Already in your bag' }}
             </button>
+            <FavoriteButton :slug="product.slug" :title="product.title" />
           </div>
           <p v-if="error" class="text-sm" style="color: var(--color-candy-pink)" role="alert">{{ error }}</p>
+          <SubscribeBox :variant-ids="product.variants.map((v) => v.id)" />
 
           <details v-if="selected" class="py-4" style="border-block: 1px solid var(--color-hairline)">
             <summary class="font-bold cursor-pointer">Details</summary>

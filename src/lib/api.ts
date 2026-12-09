@@ -85,6 +85,8 @@ export interface PublicUser {
   id: string
   email: string
   name: string
+  document?: string | null
+  phone?: string | null
   role: string
 }
 
@@ -105,6 +107,7 @@ export interface PaymentMethod {
 
 export interface OrderItem {
   id: string
+  variant_id: string
   sku_snapshot: string
   title_snapshot: string
   quantity: number
@@ -114,6 +117,7 @@ export interface OrderItem {
 export interface OrderDetail {
   id: string
   order_number: string
+  customer_id: string | null
   status: string
   subtotal_cents: number
   shipping_cents: number
@@ -124,7 +128,42 @@ export interface OrderDetail {
   payment_payload: Record<string, unknown>
   items: OrderItem[]
   reservation_expires_at?: string | null
+  shipping_address: Record<string, unknown>
   created_at: string
+}
+
+export interface OrderMessage {
+  id: string
+  from_staff: boolean
+  body: string
+  created_at: string
+}
+
+export interface AddressLookup {
+  zip: string
+  street: string
+  complement: string
+  neighborhood: string
+  city: string
+  state: string
+}
+
+export interface AddressInput {
+  label: string | null
+  recipient_name: string
+  phone: string | null
+  zip: string
+  street: string
+  number: string | null
+  complement: string | null
+  neighborhood: string | null
+  city: string
+  state: string
+  is_default: boolean
+}
+
+export interface CustomerAddress extends AddressInput {
+  id: string
 }
 
 export interface ShippingRate {
@@ -151,6 +190,9 @@ export interface StoreSettings {
   timezone: string
   weight_unit: string
   dimension_unit: string
+  show_cookie_notice?: boolean
+  customer_messages_enabled?: boolean
+  tracking_scripts?: import('./privacy').TrackingScript[]
 }
 
 export class ApiError extends Error {
@@ -369,6 +411,66 @@ export async function saveCustomerAuth(res: AuthResponse) {
 export function logoutCustomer() {
   localStorage.removeItem(CUSTOMER_TOKEN_KEY)
   customer.value = null
+}
+
+/* ---------- Customer account ---------- */
+
+const ACCOUNT = '/api/v1/storefront/account'
+
+export async function updateProfile(input: { name: string; document?: string; phone?: string }) {
+  customer.value = await api<PublicUser>(`${ACCOUNT}/profile`, { method: 'PATCH', body: JSON.stringify(input) })
+}
+
+/** The server ends the other sessions: keep the new token so this one stays signed in. */
+export async function changePassword(currentPassword: string, newPassword: string) {
+  const res = await api<AuthResponse>(`${ACCOUNT}/password`, {
+    method: 'POST',
+    body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+  })
+  localStorage.setItem(CUSTOMER_TOKEN_KEY, res.token)
+  customer.value = res.user
+}
+
+export const listAddresses = () => api<CustomerAddress[]>(`${ACCOUNT}/addresses`)
+
+export const saveAddress = (input: AddressInput, id?: string) =>
+  api<CustomerAddress>(id ? `${ACCOUNT}/addresses/${id}` : `${ACCOUNT}/addresses`, {
+    method: id ? 'PUT' : 'POST',
+    body: JSON.stringify(input),
+  })
+
+export const setDefaultAddress = (id: string) => api<CustomerAddress>(`${ACCOUNT}/addresses/${id}/default`, { method: 'POST' })
+
+export const deleteAddress = (id: string) => api<void>(`${ACCOUNT}/addresses/${id}`, { method: 'DELETE' })
+
+export const lookupZip = (zip: string) => api<AddressLookup>(`/api/v1/storefront/address/${zip}`)
+
+/* ---------- Orders ---------- */
+
+const ORDERS = '/api/v1/storefront/orders'
+
+export const getOrder = (id: string) => api<OrderDetail>(`${ORDERS}/${id}`)
+
+export const orderAction = (id: string, action: 'pay' | 'cancel') => api<OrderDetail>(`${ORDERS}/${id}/${action}`, { method: 'POST' })
+
+export const listOrderMessages = (id: string) => api<OrderMessage[]>(`${ORDERS}/${id}/messages`)
+
+export const sendOrderMessage = (id: string, body: string) =>
+  api<OrderMessage>(`${ORDERS}/${id}/messages`, { method: 'POST', body: JSON.stringify({ body }) })
+
+const STATUS: Record<string, [string, string]> = {
+  pending_payment: ['Waiting for payment', '#FFE14A'],
+  paid: ['Paid', '#C6FF1F'],
+  processing: ['Preparing', '#3DE0FF'],
+  shipped: ['Shipped', '#3DE0FF'],
+  delivered: ['Delivered', '#C6FF1F'],
+  canceled: ['Canceled', '#FF4FA3'],
+}
+/** Label and dot colour of an order status. */
+export const statusMeta = (status: string): [string, string] => STATUS[status] ?? [status, '#9DB3A5']
+
+export function formatDate(iso: string): string {
+  return new Date(iso).toLocaleDateString(storeSettings.value?.default_locale, { day: 'numeric', month: 'long', year: 'numeric' })
 }
 
 export async function initStorefront() {

@@ -25,6 +25,8 @@ export function listProducts(params: { search?: string; collection?: string; pag
   return api<Paginated<ProductDetail>>(`/api/v1/storefront/products?${qs}`)
 }
 
+export const getProduct = (slug: string) => api<ProductDetail>(`/api/v1/storefront/products/${encodeURIComponent(slug)}`)
+
 export function cheapestVariant(product: ProductDetail): VariantDto | undefined {
   const inStock = product.variants.filter((v) => v.available_stock > 0)
   return [...(inStock.length ? inStock : product.variants)].sort((a, b) => a.price_cents - b.price_cents)[0]
