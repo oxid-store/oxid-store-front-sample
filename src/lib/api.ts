@@ -103,6 +103,17 @@ export interface PaymentMethod {
   methods?: string[]
   /** The checkout must ask for the payer's name and CPF or CNPJ. */
   requires_document?: boolean
+  /** The checkout shows a card form when the customer picks `credit_card`. */
+  card_form?: boolean
+}
+
+/** Card typed in the checkout. Sent to the server once and never kept. */
+export interface CardInput {
+  holder_name: string
+  number: string
+  expiry_month: string
+  expiry_year: string
+  cvv: string
 }
 
 export interface OrderItem {
@@ -451,7 +462,8 @@ const ORDERS = '/api/v1/storefront/orders'
 
 export const getOrder = (id: string) => api<OrderDetail>(`${ORDERS}/${id}`)
 
-export const orderAction = (id: string, action: 'pay' | 'cancel' | 'received') => api<OrderDetail>(`${ORDERS}/${id}/${action}`, { method: 'POST' })
+export const orderAction = (id: string, action: 'pay' | 'cancel' | 'received', card?: CardInput) =>
+  api<OrderDetail>(`${ORDERS}/${id}/${action}`, { method: 'POST', ...(card ? { body: JSON.stringify({ card }) } : {}) })
 
 export const listOrderMessages = (id: string) => api<OrderMessage[]>(`${ORDERS}/${id}/messages`)
 

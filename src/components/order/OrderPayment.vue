@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
-import { formatCents, orderAction, type OrderDetail } from '../../lib/api'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { api, formatCents, orderAction, type CardInput, type OrderDetail, type PaymentMethod } from '../../lib/api'
 import { askConfirm, notify } from '../../lib/ui'
+import CardForm from '../CardForm.vue'
 
 const props = defineProps<{ order: OrderDetail }>()
 const emit = defineEmits<{ changed: [] }>()
@@ -33,6 +34,28 @@ const code = computed(() => text('copy_paste'))
 // The QR code arrives as base64 PNG; only that is accepted, so nothing else can be injected.
 const qrImage = computed(() => (/^[A-Za-z0-9+/=]{100,}$/.test(text('qr_code_image')) ? `data:image/png;base64,${text('qr_code_image')}` : ''))
 const digitableLine = computed(() => text('digitable_line'))
+const notice = computed(() => text('notice'))
+
+// A card paid in the store: shown when the plugin has its own card form on and the order still has
+// no charge (the first card failed, or the page was left before paying).
+const card = ref<CardInput | null>(null)
+const cardFormOn = ref(false)
+onMounted(async () => {
+  if (props.order.payment_external_id || !props.order.payment_plugin_id) return
+  try {
+    const list = await api<PaymentMethod[]>('/api/v1/storefront/payment-methods')
+    cardFormOn.value = !!list.find((m) => m.slug === props.order.payment_plugin_id)?.card_form
+  } catch {
+    cardFormOn.value = false
+  }
+})
+const askForCard = computed(() => cardFormOn.value && !props.order.payment_external_id && text('method') === 'credit_card')
+async function payWithCard() {
+  if (!card.value) return
+  const sent = card.value
+  await run(() => orderAction(props.order.id, 'pay', sent), 'Payment created')
+  card.value = null
+}
 const https = (value: string) => (value.startsWith('https://') ? value : '')
 const boletoUrl = computed(() => https(text('boleto_url')))
 const paymentUrl = computed(() => ['checkout_url', 'payment_url', 'url'].map((k) => https(text(k))).find(Boolean) ?? '')
@@ -104,6 +127,12 @@ async function cancel() {
         <p class="text-sm bg-soft">You finish the payment on the payment provider's secure page and come back here.</p>
         <a :href="paymentUrl" target="_blank" rel="noopener noreferrer" class="bg-btn bg-btn--primary">Go to payment</a>
       </div>
+
+      <form v-else-if="askForCard" class="space-y-4 max-w-md" @submit.prevent="payWithCard">
+        <p v-if="notice" class="bg-card bg-error p-3 text-sm" role="alert">The payment did not go through: {{ notice }} Check the details or use another card.</p>
+        <CardForm v-model="card" />
+        <button type="submit" class="bg-btn bg-btn--primary" :disabled="busy || !card">{{ busy ? 'Processing' : `Pay ${formatCents(order.total_cents)}` }}</button>
+      </form>
 
       <button v-else-if="!order.payment_external_id" type="button" class="bg-btn bg-btn--primary" :disabled="busy" @click="run(() => orderAction(order.id, 'pay'), 'Payment created')">Create the payment</button>
       <p v-else class="text-sm bg-soft">Follow the instructions of the payment method you chose.</p>

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { api, cart, customer, ensureCart, formatCents, listAddresses, lookupZip, saveAddress, type CustomerAddress, type OrderDetail, type PaymentMethod, type ShippingQuote, type ShippingRate } from '../lib/api'
+import CardForm from '../components/CardForm.vue'
+import { api, cart, customer, ensureCart, formatCents, listAddresses, lookupZip, saveAddress, type CardInput, type CustomerAddress, type OrderDetail, type PaymentMethod, type ShippingQuote, type ShippingRate } from '../lib/api'
 import CartLines from '../components/CartLines.vue'
 import CartSummary from '../components/CartSummary.vue'
 import StateMessage from '../components/StateMessage.vue'
@@ -13,8 +14,10 @@ const payment = ref('')
 const method = ref('')
 const payerName = ref('')
 const payerDocument = ref('')
+const card = ref<CardInput | null>(null)
 const METHOD_LABELS: Record<string, string> = { pix: 'Pix', boleto: 'Boleto', credit_card: 'Credit card' }
 const currentPayment = computed(() => methods.value.find((m) => m.slug === payment.value))
+const showCardForm = computed(() => !!currentPayment.value?.card_form && method.value === 'credit_card')
 // A plugin with several ways to pay starts on its first one.
 watch(currentPayment, (plugin) => (method.value = plugin?.methods?.[0] ?? ''), { immediate: true })
 
@@ -157,6 +160,7 @@ async function submit() {
         cart_id: cart.value.id,
         payment_plugin_id: payment.value || undefined,
         payment_method: method.value || undefined,
+        card: showCardForm.value ? card.value : undefined,
         customer_name: currentPayment.value?.requires_document ? payerName.value : undefined,
         customer_document: currentPayment.value?.requires_document ? payerDocument.value : undefined,
         customer_email: email,
@@ -168,10 +172,14 @@ async function submit() {
         shipping_address: address,
       }),
     })
+    card.value = null
     ensureCart().catch(() => {}) // the server empties the bag after an order
     if (isNew) saveAddress({ ...address, label: null, is_default: !saved.value.length }).catch(() => {})
     // A signed-in customer follows and pays on the page of the order.
     if (order.value.customer_id && customer.value) return router.push(`/orders/${order.value.id}`)
+    // A guest cannot come back to the order, so the reason a card was refused is shown here.
+    const refused = !order.value.payment_external_id && order.value.payment_payload?.notice
+    if (refused) error.value = `The payment did not go through: ${String(refused)}`
     window.scrollTo({ top: 0 })
     watchPayment()
   } catch (err) {
@@ -319,12 +327,13 @@ onBeforeUnmount(() => window.clearInterval(poll))
               {{ METHOD_LABELS[option] ?? option }}
             </label>
           </div>
+          <CardForm v-if="showCardForm" v-model="card" />
           <div v-if="currentPayment?.requires_document" class="grid sm:grid-cols-2 gap-3">
             <input v-model="payerName" class="bg-field" required maxlength="150" placeholder="Name of the payer" aria-label="Name of the payer" autocomplete="name" />
             <input :value="payerDocument" class="bg-field" required inputmode="numeric" placeholder="CPF or CNPJ" aria-label="CPF or CNPJ" autocomplete="off" @input="payerDocument = maskDocument(($event.target as HTMLInputElement).value)" />
           </div>
         </fieldset>
-        <button type="submit" class="bg-btn bg-btn--primary w-full py-5! text-base!" :disabled="submitting || quoting || !payment">
+        <button type="submit" class="bg-btn bg-btn--primary w-full py-5! text-base!" :disabled="submitting || quoting || !payment || (showCardForm && !card)">
           {{ submitting ? 'Placing order' : `Place order, ${formatCents(total)}` }}
         </button>
       </form>
