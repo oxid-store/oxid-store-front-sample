@@ -49,11 +49,16 @@ export function legalPage(slug: string): Promise<LegalPage> {
   return api<LegalPage>(`/api/v1/storefront/pages/${slug}`)
 }
 
+let ready: () => void
+/** Resolves once the policy version is known, so the stored consent can be trusted. */
+export const privacyReady = new Promise<void>((resolve) => (ready = resolve))
+
 export async function initPrivacy() {
   policyVersion.value = await legalPage('privacy').then(
     (page) => page.updated_at,
     () => '',
   )
+  ready()
 }
 
 function visitorId(): string {
@@ -81,9 +86,13 @@ function load(script: TrackingScript) {
   for (const [name, value] of Object.entries(script.attributes)) tag.setAttribute(name, value)
   document.head.appendChild(tag)
 
-  // The Google tag also needs its queue started on the page.
+  // Tag Manager and the Google tag also need their queue started on the page.
   const url = new URL(script.src)
   const id = url.searchParams.get('id')
+  if (url.hostname === 'www.googletagmanager.com' && url.pathname === '/gtm.js') {
+    const w = window as unknown as { dataLayer?: unknown[] }
+    ;(w.dataLayer ??= []).push({ 'gtm.start': Date.now(), event: 'gtm.js' })
+  }
   if (url.hostname === 'www.googletagmanager.com' && url.pathname === '/gtag/js' && id) {
     const w = window as unknown as { dataLayer?: unknown[] }
     const queue = (w.dataLayer ??= [])

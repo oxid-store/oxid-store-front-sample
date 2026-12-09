@@ -7,6 +7,7 @@ import OrderAfterSales from '../components/order/OrderAfterSales.vue'
 import OrderChat from '../components/order/OrderChat.vue'
 import OrderDownloads from '../components/order/OrderDownloads.vue'
 import OrderPayment from '../components/order/OrderPayment.vue'
+import { trackPurchase } from '../lib/analytics'
 
 const STEPS = ['pending_payment', 'paid', 'processing', 'shipped', 'delivered']
 
@@ -34,6 +35,7 @@ async function load() {
   }
   try {
     order.value = await getOrder(orderId.value)
+    trackPurchase(order.value)
     error.value = ''
   } catch {
     if (!order.value) error.value = 'We could not find this order.'

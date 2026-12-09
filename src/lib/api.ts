@@ -221,6 +221,14 @@ export class ApiError extends Error {
 }
 
 export const cart = ref<CartView | null>(null)
+/** Told about every change the customer makes to the bag (analytics). */
+export const cartListeners: ((before: CartView, after: CartView) => void)[] = []
+
+function changed(before: CartView, after: CartView): CartView {
+  cart.value = after
+  cartListeners.forEach((listen) => listen(before, after))
+  return after
+}
 export const customer = ref<PublicUser | null>(null)
 export const storeSettings = ref<StoreSettings | null>(null)
 export const activeFlavorId = ref<string>(localStorage.getItem(FLAVOR_KEY) || STORE_CONFIG.defaultFlavor)
@@ -354,8 +362,7 @@ export async function addToCart(variantId: string, quantity = 1): Promise<CartVi
     method: 'POST',
     body: JSON.stringify({ variant_id: variantId, quantity }),
   })
-  cart.value = updated
-  return updated
+  return changed(c, updated)
 }
 
 export async function updateCartItemQty(itemId: string, quantity: number): Promise<CartView> {
@@ -364,8 +371,7 @@ export async function updateCartItemQty(itemId: string, quantity: number): Promi
     method: 'PATCH',
     body: JSON.stringify({ quantity }),
   })
-  cart.value = updated
-  return updated
+  return changed(c, updated)
 }
 
 export async function removeCartItem(itemId: string): Promise<CartView> {
@@ -373,8 +379,7 @@ export async function removeCartItem(itemId: string): Promise<CartView> {
   const updated = await api<CartView>(`/api/v1/storefront/carts/${c.id}/items/${itemId}`, {
     method: 'DELETE',
   })
-  cart.value = updated
-  return updated
+  return changed(c, updated)
 }
 
 export async function applyCoupon(code: string): Promise<CartView> {

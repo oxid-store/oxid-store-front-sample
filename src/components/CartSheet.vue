@@ -6,11 +6,12 @@ import { STORE_CONFIG } from '../store.config'
 import CartLines from './CartLines.vue'
 import CartSummary from './CartSummary.vue'
 import OverlayShell from './OverlayShell.vue'
+import { trackCart } from '../lib/analytics'
 
 const count = computed(() => cart.value?.items_count ?? 0)
 const goal = STORE_CONFIG.freeShippingCents
 const missing = computed(() => (goal ? Math.max(0, goal - (cart.value?.subtotal_cents ?? 0)) : 0))
-onMounted(() => ensureCart().catch(() => {}))
+onMounted(() => ensureCart().then((c) => trackCart('view_cart', c), () => {}))
 </script>
 
 <template>

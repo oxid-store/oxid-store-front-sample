@@ -7,6 +7,7 @@ import CartLines from '../components/CartLines.vue'
 import CartSummary from '../components/CartSummary.vue'
 import StateMessage from '../components/StateMessage.vue'
 import { STORE_CONFIG } from '../store.config'
+import { track, trackCart, trackPurchase } from '../lib/analytics'
 
 const router = useRouter()
 const methods = ref<PaymentMethod[]>([])
@@ -154,6 +155,7 @@ async function submit() {
   try {
     const { email, ...address } = form
     const isNew = Boolean(customer.value) && !savedId.value && remember.value
+    const bought = cart.value
     order.value = await api<OrderDetail>('/api/v1/storefront/checkout', {
       method: 'POST',
       body: JSON.stringify({
@@ -173,6 +175,9 @@ async function submit() {
       }),
     })
     card.value = null
+    trackCart('add_shipping_info', bought, { shipping_tier: rate.value?.service_name })
+    trackCart('add_payment_info', bought, { payment_type: method.value || payment.value })
+    track('order_placed', { transaction_id: order.value.order_number })
     ensureCart().catch(() => {}) // the server empties the bag after an order
     if (isNew) saveAddress({ ...address, label: null, is_default: !saved.value.length }).catch(() => {})
     // A signed-in customer follows and pays on the page of the order.
@@ -213,8 +218,9 @@ async function copy() {
 }
 
 watch(() => customer.value?.id, loadSaved)
+watch(order, (placed) => placed && trackPurchase(placed))
 onMounted(async () => {
-  await ensureCart().catch(() => (error.value = 'Could not load your bag.'))
+  await ensureCart().then((c) => trackCart('begin_checkout', c), () => (error.value = 'Could not load your bag.'))
   // After the bag: choosing a saved address quotes shipping for the items in it.
   loadSaved()
   try {

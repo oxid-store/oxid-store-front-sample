@@ -75,7 +75,8 @@ The **Storefront ZIP** workflow builds the theme on every push to `main` and on 
 Download or clone this repository, open it in your coding assistant and describe your store. The
 assistant reads [`AGENTS.md`](./AGENTS.md) (rules and file map), [`docs/STORE_FLOWS.md`](./docs/STORE_FLOWS.md)
 (what buying, paying and accounts must do), [`docs/DESIGN.md`](./docs/DESIGN.md) (look, with prompts
-to copy) and [`docs/EMAILS.md`](./docs/EMAILS.md).
+to copy) [`docs/EMAILS.md`](./docs/EMAILS.md) and [`docs/ANALYTICS.md`](./docs/ANALYTICS.md) (dataLayer and
+GA4 events).
 
 ## Links
 

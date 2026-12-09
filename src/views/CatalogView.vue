@@ -5,6 +5,7 @@ import type { ProductDetail } from '../lib/api'
 import { cheapestVariant, collections, collectionStyle, listProducts, loadCollections } from '../lib/catalog'
 import ProductGrid from '../components/ProductGrid.vue'
 import StateMessage from '../components/StateMessage.vue'
+import { track, trackList } from '../lib/analytics'
 
 const PER_PAGE = 12
 const route = useRoute()
@@ -46,6 +47,8 @@ async function load(reset = true) {
     total.value = data.total
     page.value = next
     offline.value = false
+    if (reset && query.value) track('search', { search_term: query.value })
+    trackList(query.value ? 'search' : slug.value || 'shop', data.items)
   } catch {
     if (id !== request) return
     if (reset) offline.value = true

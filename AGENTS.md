@@ -9,6 +9,7 @@ rules the assistant follows. Read this file, then the one that matches the task:
 | Change anything about buying, paying, accounts or orders | [`docs/STORE_FLOWS.md`](./docs/STORE_FLOWS.md) |
 | Change colours, layout, copy, brand | [`docs/DESIGN.md`](./docs/DESIGN.md) |
 | Change the e-mails | [`docs/EMAILS.md`](./docs/EMAILS.md) |
+| Analytics, events, tags | [`docs/ANALYTICS.md`](./docs/ANALYTICS.md) |
 | Publish | [`README.md`](./README.md) |
 
 ## How the pieces fit
@@ -27,6 +28,7 @@ shared state is plain `ref`s exported by `src/lib/`.
 | `src/lib/api.ts` | `api()`, the response types, cart, sign-in, orders, `formatCents`, `resolveMediaUrl` |
 | `src/lib/catalog.ts` | Collections, product search, sold out and sale helpers |
 | `src/lib/privacy.ts` | Cookie consent, tracking scripts, legal pages |
+| `src/lib/analytics.ts` | E-commerce events, sent only with consent |
 | `src/lib/saved.ts` | Favourites and recently viewed (browser only) |
 | `src/lib/ui.ts` | `notify`, `askConfirm`, overlays |
 | `src/router.ts` | Every route |

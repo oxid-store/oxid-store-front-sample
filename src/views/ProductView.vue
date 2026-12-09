@@ -10,6 +10,7 @@ import { rememberViewed } from '../lib/saved'
 import ProductGrid from '../components/ProductGrid.vue'
 import QtyStepper from '../components/QtyStepper.vue'
 import StateMessage from '../components/StateMessage.vue'
+import { trackProduct } from '../lib/analytics'
 
 const route = useRoute()
 const product = ref<ProductDetail | null>(null)
@@ -67,6 +68,7 @@ async function load() {
     mainImage.value = resolveMediaUrl(p.images[0]?.url)
     const first = p.variants.find((v) => v.available_stock > 0) ?? p.variants[0]
     if (first) selectVariant(first)
+    trackProduct(p, first)
     listProducts({ collection: p.collections?.[0]?.slug, perPage: 5 })
       .then((d) => (related.value = d.items.filter((r) => r.id !== p.id).slice(0, 4)))
       .catch(() => {})

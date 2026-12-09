@@ -4,6 +4,7 @@ import { cart, ensureCart } from '../lib/api'
 import CartLines from '../components/CartLines.vue'
 import CartSummary from '../components/CartSummary.vue'
 import StateMessage from '../components/StateMessage.vue'
+import { trackCart } from '../lib/analytics'
 
 const loading = ref(true)
 const offline = ref(false)
@@ -12,7 +13,7 @@ async function load() {
   loading.value = true
   offline.value = false
   try {
-    await ensureCart()
+    trackCart('view_cart', await ensureCart())
   } catch {
     offline.value = true
   } finally {

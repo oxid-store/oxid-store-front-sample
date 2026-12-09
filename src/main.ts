@@ -3,6 +3,7 @@ import App from './App.vue'
 import router from './router'
 import { initStorefront } from './lib/api'
 import { initPrivacy } from './lib/privacy'
+import './lib/analytics'
 import './style.css'
 
 initStorefront()
