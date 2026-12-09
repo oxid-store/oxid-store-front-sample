@@ -1,11 +1,17 @@
 <script setup lang="ts">
-import { computed, reactive, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import type { CardInput } from '../lib/api'
 
 /** Card fields of the checkout. The card goes to the server once, to be charged, and is never kept. */
 const model = defineModel<CardInput | null>({ required: true })
-/** Ask for the card holder's zip code, street number and phone: the gateway needs them and an order without delivery has none. */
-const props = defineProps<{ askAddress?: boolean }>()
+/**
+ * `hasDelivery`: the order has a delivery address, so the billing address can be "the same", which is
+ * the default. Without it (a digital order) the billing address is always asked, because the gateway
+ * needs the zip code, street number and phone of whoever holds the card.
+ */
+const props = defineProps<{ hasDelivery?: boolean }>()
+const sameAsDelivery = ref(true)
+const askAddress = computed(() => !props.hasDelivery || !sameAsDelivery.value)
 
 const form = reactive({ holder_name: '', number: '', expiry: '', cvv: '', zip: '', street_number: '', phone: '' })
 
@@ -23,11 +29,11 @@ function maskExpiry(value: string): string {
 
 const complete = computed(() => {
   const [month, year] = form.expiry.split('/')
-  return form.holder_name.trim().length > 1 && form.number.replace(/\D/g, '').length >= 12 && month?.length === 2 && year?.length === 2 && form.cvv.length >= 3 && (!props.askAddress || (form.zip.replace(/\D/g, '').length === 8 && form.street_number.trim() !== '' && form.phone.replace(/\D/g, '').length >= 10))
+  return form.holder_name.trim().length > 1 && form.number.replace(/\D/g, '').length >= 12 && month?.length === 2 && year?.length === 2 && form.cvv.length >= 3 && (!askAddress.value || (form.zip.replace(/\D/g, '').length === 8 && form.street_number.trim() !== '' && form.phone.replace(/\D/g, '').length >= 10))
 })
 
 watch(
-  form,
+  [form, sameAsDelivery],
   () => {
     const [month = '', year = ''] = form.expiry.split('/')
     model.value = complete.value
@@ -37,7 +43,7 @@ watch(
           expiry_month: month,
           expiry_year: year,
           cvv: form.cvv,
-          ...(props.askAddress ? { billing_zip: form.zip, billing_number: form.street_number.trim(), billing_phone: form.phone } : {}),
+          ...(askAddress.value ? { billing_zip: form.zip, billing_number: form.street_number.trim(), billing_phone: form.phone } : {}),
         }
       : null
   },
@@ -53,6 +59,10 @@ watch(
       <input :value="form.expiry" class="bg-field" required inputmode="numeric" autocomplete="cc-exp" placeholder="MM/YY" aria-label="Expiry date" @input="form.expiry = maskExpiry(($event.target as HTMLInputElement).value)" />
       <input v-model="form.cvv" class="bg-field" required inputmode="numeric" autocomplete="cc-csc" maxlength="4" placeholder="Security code" aria-label="Security code" @input="form.cvv = form.cvv.replace(/\D/g, '')" />
     </div>
+    <label v-if="hasDelivery" class="flex items-center gap-2 text-sm cursor-pointer">
+      <input v-model="sameAsDelivery" type="checkbox" style="accent-color: var(--color-primary)" />
+      Billing address is the same as delivery
+    </label>
     <div v-if="askAddress" class="grid grid-cols-2 gap-3">
       <input :value="form.zip" class="bg-field" required inputmode="numeric" autocomplete="postal-code" placeholder="Zip code" aria-label="Zip code" @input="form.zip = maskZip(($event.target as HTMLInputElement).value)" />
       <input v-model="form.street_number" class="bg-field" required maxlength="20" autocomplete="off" placeholder="Street number" aria-label="Street number" />

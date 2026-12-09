@@ -327,7 +327,7 @@ onBeforeUnmount(() => window.clearInterval(poll))
               {{ METHOD_LABELS[option] ?? option }}
             </label>
           </div>
-          <CardForm v-if="showCardForm" v-model="card" />
+          <CardForm v-if="showCardForm" v-model="card" has-delivery />
           <div v-if="currentPayment?.requires_document" class="grid sm:grid-cols-2 gap-3">
             <input v-model="payerName" class="bg-field" required maxlength="150" placeholder="Name of the payer" aria-label="Name of the payer" autocomplete="name" />
             <input :value="payerDocument" class="bg-field" required inputmode="numeric" placeholder="CPF or CNPJ" aria-label="CPF or CNPJ" autocomplete="off" @input="payerDocument = maskDocument(($event.target as HTMLInputElement).value)" />

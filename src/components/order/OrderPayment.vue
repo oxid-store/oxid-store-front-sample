@@ -135,7 +135,7 @@ async function cancel() {
 
       <form v-else-if="askForCard" class="space-y-4 max-w-md" @submit.prevent="payWithCard">
         <p v-if="notice" class="bg-card bg-error p-3 text-sm" role="alert">The payment did not go through: {{ notice }} Check the details or use another card.</p>
-        <CardForm v-model="card" :ask-address="!hasAddress" />
+        <CardForm v-model="card" :has-delivery="hasAddress" />
         <button type="submit" class="bg-btn bg-btn--primary" :disabled="busy || !card">{{ busy ? 'Processing' : `Pay ${formatCents(order.total_cents)}` }}</button>
       </form>
 
