@@ -94,6 +94,12 @@ onMounted(loadOrders)
           <p v-if="o.status === 'pending_payment' && o.payment_payload?.copy_paste" class="">
             <code class="block text-xs break-all select-all rounded-2xl p-3" style="background: var(--color-canvas)">{{ o.payment_payload.copy_paste }}</code>
           </p>
+          <p v-if="o.status === 'pending_payment' && o.payment_payload?.digitable_line" class="">
+            <code class="block text-xs break-all select-all rounded-2xl p-3" style="background: var(--color-canvas)">{{ o.payment_payload.digitable_line }}</code>
+          </p>
+          <p v-if="o.status === 'pending_payment' && String(o.payment_payload?.boleto_url ?? o.payment_payload?.payment_url ?? '').startsWith('https://')" class="">
+            <a :href="String(o.payment_payload.boleto_url ?? o.payment_payload.payment_url)" target="_blank" rel="noopener noreferrer" class="bg-btn bg-btn--primary">Pay this order</a>
+          </p>
         </div>
       </article>
     </template>
