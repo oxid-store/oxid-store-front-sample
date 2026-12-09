@@ -451,7 +451,7 @@ const ORDERS = '/api/v1/storefront/orders'
 
 export const getOrder = (id: string) => api<OrderDetail>(`${ORDERS}/${id}`)
 
-export const orderAction = (id: string, action: 'pay' | 'cancel') => api<OrderDetail>(`${ORDERS}/${id}/${action}`, { method: 'POST' })
+export const orderAction = (id: string, action: 'pay' | 'cancel' | 'received') => api<OrderDetail>(`${ORDERS}/${id}/${action}`, { method: 'POST' })
 
 export const listOrderMessages = (id: string) => api<OrderMessage[]>(`${ORDERS}/${id}/messages`)
 

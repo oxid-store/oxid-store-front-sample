@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { addToCart, customer, formatCents, formatDate, getOrder, statusMeta, storeSettings, type OrderDetail } from '../lib/api'
+import { addToCart, customer, formatCents, formatDate, getOrder, orderAction, statusMeta, storeSettings, type OrderDetail } from '../lib/api'
 import { notify } from '../lib/ui'
 import OrderAfterSales from '../components/order/OrderAfterSales.vue'
 import OrderChat from '../components/order/OrderChat.vue'
@@ -15,6 +15,7 @@ const router = useRouter()
 const order = ref<OrderDetail | null>(null)
 const error = ref('')
 const reordering = ref(false)
+const confirming = ref(false)
 
 const orderId = computed(() => String(route.params.id))
 const step = computed(() => STEPS.indexOf(order.value?.status ?? ''))
@@ -34,6 +35,19 @@ async function load() {
     error.value = ''
   } catch {
     if (!order.value) error.value = 'We could not find this order.'
+  }
+}
+
+async function markReceived() {
+  if (!order.value) return
+  confirming.value = true
+  try {
+    order.value = await orderAction(order.value.id, 'received')
+    notify('Thanks for letting us know', 'If something is not right, you can ask for a return here.')
+  } catch (err) {
+    notify('Could not confirm right now', err instanceof Error ? err.message : '')
+  } finally {
+    confirming.value = false
   }
 }
 
@@ -103,6 +117,10 @@ onBeforeUnmount(() => clearInterval(timer))
       </ol>
 
       <OrderPayment v-if="order.status === 'pending_payment'" :order="order" @changed="load" />
+      <section v-if="order.status === 'shipped'" class="bg-card p-6 flex flex-wrap items-center justify-between gap-3">
+        <p class="text-sm bg-soft">Did your order arrive? Tell us to finish the purchase.</p>
+        <button type="button" class="bg-btn bg-btn--primary" :disabled="confirming" @click="markReceived">{{ confirming ? 'Confirming' : 'I received my order' }}</button>
+      </section>
       <OrderDownloads :order-id="order.id" :status="order.status" />
 
       <section v-if="order.status === 'canceled'" class="bg-card p-6 flex flex-wrap items-center justify-between gap-3">
