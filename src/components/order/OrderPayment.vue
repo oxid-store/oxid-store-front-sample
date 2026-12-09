@@ -50,6 +50,11 @@ onMounted(async () => {
   }
 })
 const askForCard = computed(() => cardFormOn.value && !props.order.payment_external_id && text('method') === 'credit_card')
+// An order without delivery (digital) has no address to give the gateway.
+const hasAddress = computed(() => {
+  const a = props.order.shipping_address ?? {}
+  return typeof a.zip === 'string' && !!a.zip && typeof a.number === 'string' && !!a.number
+})
 async function payWithCard() {
   if (!card.value) return
   const sent = card.value
@@ -130,7 +135,7 @@ async function cancel() {
 
       <form v-else-if="askForCard" class="space-y-4 max-w-md" @submit.prevent="payWithCard">
         <p v-if="notice" class="bg-card bg-error p-3 text-sm" role="alert">The payment did not go through: {{ notice }} Check the details or use another card.</p>
-        <CardForm v-model="card" />
+        <CardForm v-model="card" :ask-address="!hasAddress" />
         <button type="submit" class="bg-btn bg-btn--primary" :disabled="busy || !card">{{ busy ? 'Processing' : `Pay ${formatCents(order.total_cents)}` }}</button>
       </form>
 
