@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { api, cart, customer, ensureCart, formatCents, type OrderDetail, type PaymentMethod, type ShippingQuote, type ShippingRate } from '../lib/api'
+import { useRouter } from 'vue-router'
+import { api, cart, customer, ensureCart, formatCents, listAddresses, lookupZip, saveAddress, type CustomerAddress, type OrderDetail, type PaymentMethod, type ShippingQuote, type ShippingRate } from '../lib/api'
 import CartLines from '../components/CartLines.vue'
 import CartSummary from '../components/CartSummary.vue'
 import StateMessage from '../components/StateMessage.vue'
 import { STORE_CONFIG } from '../store.config'
 
+const router = useRouter()
 const methods = ref<PaymentMethod[]>([])
 const payment = ref('')
 const method = ref('')
@@ -34,13 +36,71 @@ const rate = ref<RateOption | null>(null)
 const quoting = ref(false)
 const loading = ref(true)
 const submitting = ref(false)
-const confirming = ref(false)
 const copied = ref(false)
 const error = ref('')
 const order = ref<OrderDetail | null>(null)
 let poll: number | undefined
 
-const form = reactive({ email: customer.value?.email ?? '', street: '', number: '', city: '', state: '', zip: '' })
+const form = reactive({
+  email: customer.value?.email ?? '',
+  recipient_name: customer.value?.name ?? '',
+  phone: '',
+  zip: '',
+  street: '',
+  number: '',
+  complement: '',
+  neighborhood: '',
+  city: '',
+  state: '',
+})
+const saved = ref<CustomerAddress[]>([])
+const savedId = ref('')
+const remember = ref(true)
+
+function useAddress(a: CustomerAddress) {
+  savedId.value = a.id
+  Object.assign(form, {
+    recipient_name: a.recipient_name,
+    phone: a.phone ?? '',
+    zip: a.zip,
+    street: a.street,
+    number: a.number ?? '',
+    complement: a.complement ?? '',
+    neighborhood: a.neighborhood ?? '',
+    city: a.city,
+    state: a.state,
+  })
+  quoteShipping()
+}
+
+// Only when typing: choosing a saved address must not overwrite what the customer changed.
+async function onZipInput() {
+  savedId.value = ''
+  const zip = form.zip.replace(/\D/g, '')
+  if (zip.length !== 8) return
+  try {
+    const found = await lookupZip(zip)
+    if (form.zip.replace(/\D/g, '') !== zip) return
+    form.street = found.street || form.street
+    form.neighborhood = found.neighborhood || form.neighborhood
+    form.city = found.city
+    form.state = found.state
+  } catch {
+    // ZIP not found, or no address plugin installed: fill in by hand
+  }
+}
+
+async function loadSaved() {
+  saved.value = []
+  if (!customer.value) return
+  try {
+    saved.value = await listAddresses()
+  } catch {
+    return // the form still works by hand
+  }
+  const preferred = saved.value.find((a) => a.is_default)
+  if (preferred && !form.zip) useAddress(preferred)
+}
 
 const shippingCents = computed(() => rate.value?.price_cents ?? 0)
 const total = computed(() => (cart.value?.total_cents ?? cart.value?.subtotal_cents ?? 0) + shippingCents.value)
@@ -90,6 +150,7 @@ async function submit() {
   error.value = ''
   try {
     const { email, ...address } = form
+    const isNew = Boolean(customer.value) && !savedId.value && remember.value
     order.value = await api<OrderDetail>('/api/v1/storefront/checkout', {
       method: 'POST',
       body: JSON.stringify({
@@ -107,8 +168,11 @@ async function submit() {
         shipping_address: address,
       }),
     })
-    window.scrollTo({ top: 0 })
     ensureCart().catch(() => {}) // the server empties the bag after an order
+    if (isNew) saveAddress({ ...address, label: null, is_default: !saved.value.length }).catch(() => {})
+    // A signed-in customer follows and pays on the page of the order.
+    if (order.value.customer_id && customer.value) return router.push(`/orders/${order.value.id}`)
+    window.scrollTo({ top: 0 })
     watchPayment()
   } catch (err) {
     error.value = err instanceof Error ? err.message : 'Checkout failed. Nothing was charged.'
@@ -140,25 +204,11 @@ async function copy() {
   }
 }
 
-async function simulatePayment() {
-  if (!order.value?.payment_external_id) return
-  confirming.value = true
-  error.value = ''
-  try {
-    await api('/api/v1/webhooks/plugins/pix-mock', {
-      method: 'POST',
-      body: JSON.stringify({ external_id: order.value.payment_external_id, event: 'payment.paid' }),
-    })
-    order.value = { ...order.value, status: 'paid' }
-  } catch (err) {
-    error.value = err instanceof Error ? err.message : 'The test payment failed'
-  } finally {
-    confirming.value = false
-  }
-}
-
+watch(() => customer.value?.id, loadSaved)
 onMounted(async () => {
   await ensureCart().catch(() => (error.value = 'Could not load your bag.'))
+  // After the bag: choosing a saved address quotes shipping for the items in it.
+  loadSaved()
   try {
     methods.value = await api<PaymentMethod[]>('/api/v1/storefront/payment-methods')
     payment.value = methods.value[0]?.slug ?? ''
@@ -209,9 +259,6 @@ onBeforeUnmount(() => window.clearInterval(poll))
           <button v-if="code" type="button" class="bg-btn bg-btn--primary" @click="copy">{{ copied ? 'Code copied' : 'Copy code' }}</button>
           <a v-if="boletoUrl" :href="boletoUrl" target="_blank" rel="noopener noreferrer" class="bg-btn bg-btn--primary">Open the boleto</a>
           <a v-if="paymentUrl && !code && !boletoUrl" :href="paymentUrl" target="_blank" rel="noopener noreferrer" class="bg-btn bg-btn--primary">Go to payment</a>
-          <button v-if="order.payment_plugin_id === 'pix-mock'" type="button" class="bg-btn" :disabled="confirming" @click="simulatePayment">
-            {{ confirming ? 'Confirming' : 'Simulate payment (test)' }}
-          </button>
         </div>
         <p class="text-xs bg-soft">Waiting for payment</p>
       </div>
@@ -234,11 +281,22 @@ onBeforeUnmount(() => window.clearInterval(poll))
         </fieldset>
         <fieldset class="bg-card p-6 grid grid-cols-3 gap-3">
           <h2 class="col-span-3 text-lg">Shipping address</h2>
-          <input v-model="form.zip" class="bg-field col-span-3" required placeholder="ZIP or postal code" aria-label="ZIP or postal code" autocomplete="postal-code" @change="quoteShipping" />
+          <select v-if="saved.length" v-model="savedId" class="bg-field col-span-3" aria-label="Use a saved address" @change="useAddress(saved.find((a) => a.id === savedId)!)">
+            <option value="" disabled>Use a saved address</option>
+            <option v-for="a in saved" :key="a.id" :value="a.id">{{ a.label || a.street }}, {{ a.city }}</option>
+          </select>
+          <input v-model="form.recipient_name" class="bg-field col-span-3 sm:col-span-2" required maxlength="150" placeholder="Recipient" aria-label="Recipient" autocomplete="name" />
+          <input v-model="form.phone" class="bg-field col-span-3 sm:col-span-1" type="tel" maxlength="32" placeholder="Phone" aria-label="Phone" autocomplete="tel" />
+          <input v-model="form.zip" class="bg-field col-span-3" required placeholder="ZIP or postal code" aria-label="ZIP or postal code" autocomplete="postal-code" @input="onZipInput" @change="quoteShipping" />
           <input v-model="form.street" class="bg-field col-span-2" required placeholder="Street" aria-label="Street" autocomplete="address-line1" />
           <input v-model="form.number" class="bg-field" required placeholder="Number" aria-label="Number" />
+          <input v-model="form.complement" class="bg-field col-span-3 sm:col-span-1" maxlength="120" placeholder="Complement" aria-label="Complement" />
+          <input v-model="form.neighborhood" class="bg-field col-span-3 sm:col-span-2" maxlength="120" placeholder="Neighbourhood" aria-label="Neighbourhood" />
           <input v-model="form.city" class="bg-field col-span-2" required placeholder="City" aria-label="City" autocomplete="address-level2" />
           <input v-model="form.state" class="bg-field" required placeholder="State" aria-label="State" autocomplete="address-level1" />
+          <label v-if="customer && !savedId" class="col-span-3 flex items-center gap-2 text-sm">
+            <input v-model="remember" type="checkbox" style="accent-color: var(--color-primary)" /> Save this address to my account
+          </label>
         </fieldset>
         <fieldset v-if="rates.length || quoting" class="bg-card p-6 space-y-3">
           <h2 class="text-lg">Shipping</h2>

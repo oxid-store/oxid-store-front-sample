@@ -45,6 +45,7 @@ onMounted(loadCollections)
           </button>
         </div>
         <router-link to="/account" class="bg-btn bg-btn--primary w-full" @click="closeOverlay">{{ customer ? 'My account' : 'Sign in' }}</router-link>
+        <router-link to="/favourites" class="bg-btn w-full" @click="closeOverlay">Favourites</router-link>
         <router-link to="/track-order" class="bg-btn w-full" @click="closeOverlay">Track an order</router-link>
       </div>
     </div>

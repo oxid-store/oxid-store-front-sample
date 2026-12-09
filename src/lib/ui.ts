@@ -11,6 +11,8 @@ export interface Toast {
   title: string
   detail: string
   image?: string | null
+  /** A plain notice: no photo and no "View bag" button. */
+  plain?: boolean
 }
 
 export const toast = ref<Toast | null>(null)
@@ -20,6 +22,34 @@ export function showToast(next: Toast) {
   toast.value = next
   window.clearTimeout(toastTimer)
   toastTimer = window.setTimeout(() => (toast.value = null), 4500)
+}
+
+/** A short message that has nothing to do with the bag. */
+export const notify = (title: string, detail = '') => showToast({ title, detail, plain: true })
+
+export interface ConfirmOptions {
+  title: string
+  message?: string
+  confirmLabel?: string
+  cancelLabel?: string
+  /** An action that cannot be undone: focus starts on the safe button. */
+  danger?: boolean
+}
+
+export const confirmState = ref<(ConfirmOptions & { resolve: (ok: boolean) => void }) | null>(null)
+
+/** Asks before an action, in a dialog of the store instead of the browser's. Resolves `true` when confirmed. */
+export function askConfirm(options: ConfirmOptions): Promise<boolean> {
+  confirmState.value?.resolve(false)
+  return new Promise((resolve) => {
+    confirmState.value = { ...options, resolve }
+  })
+}
+
+export function answerConfirm(ok: boolean) {
+  const current = confirmState.value
+  confirmState.value = null
+  current?.resolve(ok)
 }
 
 /** "Pop to bag": a bubble carrying the product flies to the bag button, then the button pops. */

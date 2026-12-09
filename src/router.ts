@@ -8,6 +8,8 @@ import AccountView from './views/AccountView.vue'
 import InfoView from './views/InfoView.vue'
 import PasswordView from './views/PasswordView.vue'
 import CatalogView from './views/CatalogView.vue'
+import OrderView from './views/OrderView.vue'
+import FavoritesView from './views/FavoritesView.vue'
 import NotFoundView from './views/NotFoundView.vue'
 import { INFO_PAGES } from './content/pages'
 
@@ -21,6 +23,8 @@ const router = createRouter({
     { path: '/cart', name: 'cart', component: CartView },
     { path: '/checkout', name: 'checkout', component: CheckoutView },
     { path: '/account', name: 'account', component: AccountView },
+    { path: '/orders/:id', name: 'order', component: OrderView },
+    { path: '/favourites', name: 'favourites', component: FavoritesView },
     // The reset link sent by OxidStore points here: keep this path.
     { path: '/account/forgot-password', name: 'forgot-password', component: PasswordView },
     { path: '/account/reset-password', name: 'reset-password', component: PasswordView },

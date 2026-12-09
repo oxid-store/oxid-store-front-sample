@@ -20,6 +20,7 @@ import { FLAVOR_PRESETS, STORE_CONFIG } from '../store.config'
       <nav class="hidden lg:flex items-center gap-7 text-sm font-bold mx-auto">
         <router-link to="/shop" class="no-underline" style="color: var(--color-ink)">Shop</router-link>
         <button type="button" class="font-bold cursor-pointer" aria-haspopup="dialog" @click="openOverlay('menu')">Collections</button>
+        <router-link to="/favourites" class="no-underline" style="color: var(--color-ink)">Favourites</router-link>
         <router-link to="/account" class="no-underline" style="color: var(--color-ink)">{{ customer ? customer.name.split(' ')[0] : 'Account' }}</router-link>
       </nav>
 
