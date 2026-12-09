@@ -14,7 +14,7 @@ Built with **Vue 3 + TypeScript + Vite + Tailwind CSS v4**, this starter comes r
 
 - **Bangul (`방울`) Design System:** Night-first obsidian-green canvas, soap-film iridescent cards, glossy "filled means bubble" controls, and a live **Flavor Switcher** (Acid Lime, Candy Pink, Fizzy Soda, Sweet Yuja) + Day/Night toggle.
 - **Complete E-Commerce Flows:** Store settings sync (name, currency, locale), search, **Collections filter**, **Compare-at-price SALE badges**, **per-variant image switching**, **Coupon apply/remove**, ACID checkout, and customer account/order history.
-- **Vibe-Coder Kit:** 1-file rebranding in [`src/store.config.ts`](./src/store.config.ts), copy-paste AI prompts in [`VIBE_CODING.md`](./VIBE_CODING.md), and strict Headless API rules in [`AGENTS.md`](./AGENTS.md).
+- **Vibe-Coder Kit:** 1-file rebranding in [`src/store.config.ts`](./src/store.config.ts), copy-paste AI prompts in [`docs/DESIGN.md`](./docs/DESIGN.md), and rules for assistants in [`AGENTS.md`](./AGENTS.md).
 - **Dual-Mode Deploy:** Upload a `.zip` straight into **OxidStore Admin (`/admin/storefront`)** or deploy externally to **Vercel / Cloudflare Pages / Netlify**.
 
 ## Pages
@@ -70,24 +70,23 @@ The **Storefront ZIP** workflow builds the theme on every push to `main` and on 
    ```
 3. Build command: `npm run build` · Output directory: `dist`.
 
+## Make it yours with an AI assistant
+
+Download or clone this repository, open it in your coding assistant and describe your store. The
+assistant reads [`AGENTS.md`](./AGENTS.md) (rules and file map), [`docs/STORE_FLOWS.md`](./docs/STORE_FLOWS.md)
+(what buying, paying and accounts must do), [`docs/DESIGN.md`](./docs/DESIGN.md) (look, with prompts
+to copy) and [`docs/EMAILS.md`](./docs/EMAILS.md).
+
 ## Links
 
-- **Vibe Coding Guide & Prompts:** [`VIBE_CODING.md`](./VIBE_CODING.md)
-- **AI Agent Rules:** [`AGENTS.md`](./AGENTS.md)
-- **OxidStore Core Repository:** [github.com/oxid-store/oxid-store](https://github.com/oxid-store/oxid-store)
-- **Full Storefront API Guide:** [oxid-store.github.io/oxid-store/STOREFRONT_GUIDE.html](https://oxid-store.github.io/oxid-store/STOREFRONT_GUIDE.html)
-- **Security Guide:** [oxid-store.github.io/oxid-store/SECURITY.html](https://oxid-store.github.io/oxid-store/SECURITY.html)
+- [OxidStore](https://github.com/oxid-store/oxid-store)
+- [Storefront API Guide](https://oxid-store.github.io/oxid-store/STOREFRONT_GUIDE.html)
+- [Security Guide](https://oxid-store.github.io/oxid-store/SECURITY.html)
 
 ## Store e-mails (`public/emails/`)
 
-The theme brings the look of the e-mails the store sends: order updates, downloads, subscription notices, password reset and the sign-in code, in the Bangul style (cream card, lime pills, candy dots, Bagel Fat One headings). OxidStore reads `emails/<key>.html` from the active theme and replaces only the `{variables}`; nothing in a file runs. A message without a file uses the wording edited in the Admin.
-
-- `_layout.html` wraps every other file; the file goes where `{content}` is.
-- The keys are the file names: `order.pending_payment`, `order.paid`, `order.shipped`, `order.delivered`, `order.canceled`, `downloads`, `subscription.past_due`, `subscription.suspended`, `subscription.canceled`, `password_reset`, `sign_in_code`, `test`.
-- Variables: `{order}`, `{total}`, `{plan}`, `{code}`, `{link}`, `{downloads}` (each message has its own), and `{store}`, `{logo}`, `{logo_url}`, `{color}`, `{subject}`, `{extra}` (tracking code or download links) everywhere. Inside an attribute such as `href`, use the `_attr` form: `{link_attr}`.
-- Write for mail clients: inline CSS and tables, no style sheets, no `flex`. Web fonts only reach clients that load them; the others fall back to a system font.
-- The text is in Portuguese. For another language, edit the files. The subject and the plain-text part come from the Admin.
-- Delete a file to go back to the Admin's wording for that message. The Admin's **E-mails** page shows which messages come from the theme and previews them.
+The theme brings the look of every e-mail the store sends, in the Bangul style. See
+[`docs/EMAILS.md`](./docs/EMAILS.md).
 
 ## Theme version (`public/theme.json`)
 

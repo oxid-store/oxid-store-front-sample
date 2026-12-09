@@ -133,6 +133,7 @@ export interface OrderDetail {
   id: string
   order_number: string
   customer_id: string | null
+  customer_name?: string | null
   status: string
   subtotal_cents: number
   shipping_cents: number
@@ -466,8 +467,17 @@ const ORDERS = '/api/v1/storefront/orders'
 
 export const getOrder = (id: string) => api<OrderDetail>(`${ORDERS}/${id}`)
 
-export const orderAction = (id: string, action: 'pay' | 'cancel' | 'received', card?: CardInput) =>
-  api<OrderDetail>(`${ORDERS}/${id}/${action}`, { method: 'POST', ...(card ? { body: JSON.stringify({ card }) } : {}) })
+export interface PayInput {
+  card?: CardInput
+  /** Subscriptions: charge the renewals to this card. Only after the customer agreed. */
+  save_card?: boolean
+  payment_method?: string
+  customer_name?: string
+  customer_document?: string
+}
+
+export const orderAction = (id: string, action: 'pay' | 'cancel' | 'received', input?: PayInput) =>
+  api<OrderDetail>(`${ORDERS}/${id}/${action}`, { method: 'POST', ...(input ? { body: JSON.stringify(input) } : {}) })
 
 export const listOrderMessages = (id: string) => api<OrderMessage[]>(`${ORDERS}/${id}/messages`)
 
