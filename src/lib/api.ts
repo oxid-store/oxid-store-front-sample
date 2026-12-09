@@ -464,6 +464,7 @@ const STATUS: Record<string, [string, string]> = {
   processing: ['Preparing', '#3DE0FF'],
   shipped: ['Shipped', '#3DE0FF'],
   delivered: ['Delivered', '#C6FF1F'],
+  returned: ['Returned', '#9DB3A5'],
   canceled: ['Canceled', '#FF4FA3'],
 }
 /** Label and dot colour of an order status. */
