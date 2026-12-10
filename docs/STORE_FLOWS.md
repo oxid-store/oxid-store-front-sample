@@ -81,7 +81,8 @@ Status: `pending_payment`, `paid`, `processing`, `shipped`, `delivered`, `return
 
 ## Subscriptions
 
-1. `GET /subscription-plans`; offer a plan on the product of its `variant_id`.
+1. `GET /subscription-plans`; offer a plan on the product of its `variant_id`. A product with
+   `subscription_only` shows no price, stock or bag button anywhere: only its plans.
 2. Customer: `POST /subscriptions` with `plan_id` and `payment_plugin_id` answers `order_id`.
 3. Open that order. It has no payment method yet, so `pay` sends `payment_method` and, when the
    plugin asks, `customer_name` and `customer_document`.

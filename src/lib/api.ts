@@ -42,6 +42,8 @@ export interface ProductDetail {
   description: string | null
   brand: string | null
   status: string
+  /** Sold through its plans only: no price, no bag. */
+  subscription_only?: boolean
   metadata: Record<string, unknown>
   collections?: CollectionDto[]
   variants: VariantDto[]

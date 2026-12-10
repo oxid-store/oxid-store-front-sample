@@ -12,9 +12,10 @@ interface Plan {
   billing_interval: 'week' | 'month' | 'year'
 }
 
-const props = defineProps<{ variantIds: string[] }>()
+const props = defineProps<{ variantIds: string[]; only?: boolean }>()
 const router = useRouter()
 const plans = ref<Plan[]>([])
+const loaded = ref(false)
 const busy = ref('')
 const error = ref('')
 
@@ -25,6 +26,8 @@ onMounted(async () => {
     plans.value = await api<Plan[]>('/api/v1/storefront/subscription-plans')
   } catch {
     plans.value = []
+  } finally {
+    loaded.value = true
   }
 })
 
@@ -48,6 +51,7 @@ async function subscribe(plan: Plan) {
 </script>
 
 <template>
+  <p v-if="only && loaded && !mine.length" class="bg-card p-5 text-sm bg-soft">Sold by subscription only. No plan is on sale right now.</p>
   <section v-if="mine.length" class="bg-card p-5 space-y-3">
     <h2 class="font-bold">Subscribe and save the trip</h2>
     <div v-for="p in mine" :key="p.id" class="flex flex-wrap items-center justify-between gap-3">

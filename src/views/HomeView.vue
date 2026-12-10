@@ -73,7 +73,7 @@ onMounted(load)
           </div>
           <template v-for="(f, i) in features.slice(0, 2)" :key="'t' + f.slug">
             <router-link v-if="f.product && cheapestVariant(f.product)" :to="`/p/${f.slug}`" class="bg-tag no-underline hidden sm:flex" :class="SPOTS[i].tag">
-              <span>{{ f.product.title }}<br /><small>{{ formatCents(cheapestVariant(f.product)!.price_cents) }}</small></span>
+              <span>{{ f.product.title }}<br /><small>{{ f.product.subscription_only ? 'By subscription' : formatCents(cheapestVariant(f.product)!.price_cents) }}</small></span>
               <span class="w-9 h-9 grid place-items-center rounded-full text-lg" style="background: #17261d; color: #fcfff2" aria-hidden="true">+</span>
             </router-link>
           </template>

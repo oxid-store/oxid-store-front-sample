@@ -132,7 +132,7 @@ onMounted(load)
             <h1 class="font-deco font-normal leading-[0.96] text-[clamp(42px,6vw,72px)]">{{ product.title.toLowerCase() }}</h1>
           </div>
 
-          <div v-if="selected" class="flex flex-wrap items-center gap-3">
+          <div v-if="selected && !product.subscription_only" class="flex flex-wrap items-center gap-3">
             <span class="bg-price text-3xl">{{ formatCents(selected.price_cents) }}</span>
             <template v-if="onSale(selected)">
               <s class="text-lg bg-soft">{{ formatCents(selected.compare_at_price_cents!) }}</s>
@@ -161,14 +161,14 @@ onMounted(load)
             </div>
           </fieldset>
 
-          <p v-if="selected" class="flex items-center gap-2 text-sm bg-soft">
+          <p v-if="selected && !product.subscription_only" class="flex items-center gap-2 text-sm bg-soft">
             <span class="w-2.5 h-2.5 rounded-full" :style="{ background: selected.available_stock > 0 ? 'var(--color-primary)' : 'var(--color-candy-pink)' }"></span>
             <span v-if="selected.available_stock <= 0">Sold out</span>
             <span v-else-if="!left">All {{ selected.available_stock }} in stock are in your bag</span>
             <span v-else>{{ selected.available_stock }} left in stock</span>
           </p>
 
-          <div class="bg-buybar">
+          <div v-if="!product.subscription_only" class="bg-buybar">
             <QtyStepper :quantity="quantity" :max="left" @change="quantity = $event" />
             <button type="button" class="bg-btn bg-btn--primary flex-1 py-4!" :disabled="!left || adding" @click="add">
               {{ adding ? 'Adding' : !selected || selected.available_stock <= 0 ? 'Sold out' : left ? `Add to bag, ${formatCents(selected.price_cents * quantity)}` : 'Already in your bag' }}
@@ -176,7 +176,7 @@ onMounted(load)
             <FavoriteButton :slug="product.slug" :title="product.title" />
           </div>
           <p v-if="error" class="text-sm" style="color: var(--color-candy-pink)" role="alert">{{ error }}</p>
-          <SubscribeBox :variant-ids="product.variants.map((v) => v.id)" />
+          <SubscribeBox :variant-ids="product.variants.map((v) => v.id)" :only="product.subscription_only" />
 
           <details v-if="selected" class="py-4" style="border-block: 1px solid var(--color-hairline)">
             <summary class="font-bold cursor-pointer">Details</summary>
