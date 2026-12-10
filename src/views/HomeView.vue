@@ -6,6 +6,7 @@ import CollectionTile from '../components/CollectionTile.vue'
 import ProductGrid from '../components/ProductGrid.vue'
 import StateMessage from '../components/StateMessage.vue'
 import { STORE_CONFIG } from '../store.config'
+import { trackList } from '../lib/analytics'
 
 const products = ref<ProductDetail[]>([])
 const loading = ref(true)
@@ -23,6 +24,7 @@ async function load() {
   loadCollections()
   try {
     products.value = (await listProducts({ perPage: 24 })).items
+    trackList('home', products.value)
   } catch {
     offline.value = true
   } finally {

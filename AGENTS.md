@@ -1,45 +1,80 @@
-# OxidStore Storefront — AI Agent & Engineering Rules
+# Rules for building on this storefront
 
-This repository is a custom Storefront built on the **Bangul (`방울`)** design system for **OxidStore** (`https://github.com/oxid-store/oxid-store`).
+This repository is a template: a complete store front for [OxidStore](https://github.com/oxid-store/oxid-store),
+meant to be copied and redesigned into your own, usually with an AI coding assistant. These are the
+rules the assistant follows. Read this file, then the one that matches the task:
 
-## Golden Rules (Never Violate)
+| Task | Read |
+| :--- | :--- |
+| Change anything about buying, paying, accounts or orders | [`docs/STORE_FLOWS.md`](./docs/STORE_FLOWS.md) |
+| Change colours, layout, copy, brand | [`docs/DESIGN.md`](./docs/DESIGN.md) |
+| Change the e-mails | [`docs/EMAILS.md`](./docs/EMAILS.md) |
+| Analytics, events, tags | [`docs/ANALYTICS.md`](./docs/ANALYTICS.md) |
+| Publish | [`README.md`](./README.md) |
 
-1. **Monetary values are always integer cents (`i64`):** Never send floating-point amounts to the API. Always format prices with `formatCents(cents)` from `src/lib/api.ts`, which dynamically reads `default_locale` and `default_currency` from `GET /api/v1/storefront/settings`.
-2. **Real available stock:** Always check `variant.available_stock` (`stock_quantity - reserved_quantity`) before enabling Add-to-Cart.
-3. **Per-variant images:** When a shopper selects a variant with a non-null `variant.image_url`, display `resolveMediaUrl(variant.image_url)` as the main product photo (falling back to `product.images[0].url`).
-4. **Always resolve media URLs:** Wrap every image URL in `resolveMediaUrl(url)` from `src/lib/api.ts` so both local `/media/...` and external S3/R2/MinIO URLs work in both same-origin and external-host deployments.
-5. **Anonymous & Authenticated Carts:** Persist `cart.id` in `localStorage`. On customer login/register, `saveCustomerAuth()` calls `POST /api/v1/storefront/carts/{id}/attach` automatically.
-6. **No Admin links:** Never add links pointing to `/admin` inside the public Storefront UI.
-7. **Dual-Mode API Base:** Always use `api()` from `src/lib/api.ts` so the storefront works both as a `.zip` uploaded in `/admin/storefront` (`VITE_API_URL=""`) and as an externally hosted frontend (`VITE_API_URL="https://api.yourstore.com"`).
+## How the pieces fit
 
-## Storefront conventions
+The store (products, prices, stock, orders, payments, customers) lives in the OxidStore server. This
+repository is only the pages. It calls the public API under `/api/v1/storefront` and holds no secret
+and no business rule: the server recalculates every price, discount and shipping cost.
 
-- Address forms start with the ZIP or postal code.
-- Password recovery: `/account/forgot-password` and `/account/reset-password?token=...`. OxidStore e-mails the second path, so every theme must provide it.
-- This storefront stays on Vue. Search and AI crawler metadata (SEO/GEO) is planned to be rendered by the OxidStore core into `index.html`, so no server-side rendering framework is needed. It is not available yet.
+Stack: Vue 3 with `<script setup lang="ts">`, vue-router, Tailwind CSS 4 and Vite. No state library:
+shared state is plain `ref`s exported by `src/lib/`.
 
-## Bangul Design System Quick Reference
+## Where things are
 
-- Single-file brand & flavor config: `src/store.config.ts`
-- Core CSS tokens & components: `src/styles/bangul.css`
-- Reusable classes: `.bg-card`, `.bg-card--lift`, `.bg-btn`, `.bg-btn--primary`, `.bg-btn--sm`, `.bg-chip`, `.bg-chip--on`, `.bg-field`, `.bg-bubble`, `.bg-seal`
-- Flavors: Acid Lime (`#C6FF1F`), Candy Pink (`#FF4FA3`), Fizzy Soda (`#3DE0FF`), Sweet Yuja (`#FFE14A`)
+| Path | What it holds |
+| :--- | :--- |
+| `src/lib/api.ts` | `api()`, the response types, cart, sign-in, orders, `formatCents`, `resolveMediaUrl` |
+| `src/lib/catalog.ts` | Collections, product search, sold out and sale helpers |
+| `src/lib/privacy.ts` | Cookie consent, tracking scripts, legal pages |
+| `src/lib/analytics.ts` | E-commerce events, sent only with consent |
+| `src/lib/saved.ts` | Favourites and recently viewed (browser only) |
+| `src/lib/ui.ts` | `notify`, `askConfirm`, overlays |
+| `src/router.ts` | Every route |
+| `src/views/` | One file per page |
+| `src/components/` | Header, menus, bag, cards; `account/` and `order/` for those pages |
+| `src/store.config.ts` | Brand copy, flavour, hero, banners, perks |
+| `src/styles/bangul.css` | Colours, fonts and the `bg-*` classes |
+| `src/content/pages.ts` | Text of the footer pages (sample text: replace it) |
+| `public/theme.json` | Theme name and version |
+| `public/emails/` | The look of the store's e-mails |
 
-## Key OxidStore Headless Endpoints
+## Never break these
 
-- `GET /api/v1/storefront/settings` — Store name, description, support email, locale, default & accepted currencies, units.
-- `GET /api/v1/storefront/collections` — Collections ordered by `position`.
-- `GET /api/v1/storefront/products?search=&collection=&page=1&per_page=20` — Active products with `variants`, `images`, `collections`.
-- `GET /api/v1/storefront/products/{slug}` — Single product detail.
-- `POST /api/v1/storefront/carts`, `POST .../items`, `PATCH .../items/{id}`, `DELETE .../items/{id}`, `POST .../coupon`, `DELETE .../coupon`, `POST .../attach`
-- `GET /api/v1/storefront/payment-methods` & `POST /api/v1/storefront/checkout`
-- `POST /api/v1/storefront/shipping/rates` quotes services. Checkout sends `shipping_service_code` and `shipping_plugin_slug`; the server calculates shipping and discounts.
-- `POST /api/v1/storefront/auth/register`, `POST .../auth/login`, `GET .../auth/me`, `GET /api/v1/storefront/orders`
+1. **Money is integer cents.** Send integers, show them with `formatCents()`.
+2. **Call the API through `api()`.** It adds the base address and the customer token, so the theme
+   works both uploaded to the store and hosted elsewhere.
+3. **Wrap image addresses in `resolveMediaUrl()`.**
+4. **Check `variant.available_stock`** before offering to buy.
+5. **Never compute a price, discount or shipping to send to the server.** Send the choice
+   (`coupon_code`, `shipping_service_code`), show what the server answers.
+6. **Card data goes only in the body of checkout or `pay`.** Never put it in `localStorage`, a URL,
+   a log, analytics or any state that outlives the form.
+7. **Ask before saving a card** (`save_card`), with a way to refuse.
+8. **Keep these paths.** E-mails and search engines point at them: `/p/:slug`, `/c/:slug`,
+   `/orders/:id`, `/account`, `/account/reset-password`, `/privacy`, `/terms`.
+9. **Keep `<div id="app"></div>` empty** in `index.html`. The server writes the SEO text there.
+10. **Never insert server or catalog text as HTML** (`v-html`).
+11. **Load no tracking script before consent**, and none from `index.html`.
+12. **No links to `/admin`.**
+13. **Read only the documented keys of `payment_payload`** and follow only `https://` links from it.
+14. **Do not write code for one payment or shipping plugin by name.** The server says what each one
+    needs (`methods`, `requires_document`, `card_form`).
 
-## Store e-mails (`public/emails/`)
+## Working on it
 
-`emails/<key>.html` replaces the look of the store's e-mail with that key (see the README for keys and variables); `_layout.html` wraps them with `{content}`. Only `{variables}` are replaced, with escaped values; use `{link_attr}`-style names inside attributes. Keep inline CSS and tables for mail clients, and keep the Bangul palette (`#f4f9e6`, `#fcfff2`, `#17261d`, `#c6ff1f`, candy `#ff4fa3` `#3de0ff` `#ffe14a`). The folder is never served to visitors.
+```bash
+npm install
+npm run dev        # http://localhost:5174, proxying the store at http://localhost:5150
+npm run build      # type check and build: must pass before any change is done
+npm run build:zip  # the file uploaded in Admin → Storefront
+```
 
-## Theme version (`public/theme.json`)
-
-OxidStore requires `theme.json` next to `index.html`: `slug`, `name`, `version` (SemVer) and an optional `min_oxidstore_version`. Bump `version` before every upload that changes the theme: the same version with different content is refused. The Admin keeps previous versions for rollback.
+- Before publishing a change, raise `version` in `public/theme.json`. The same version with
+  different content is refused.
+- The exact request and response of every route is at `/api/openapi.json` on a running store. The
+  types in `src/lib/api.ts` are what this theme uses. Do not invent fields.
+- To pay a test order without a gateway, use the built-in `pix-mock` method.
+- The visible text is in English and the e-mails are in Portuguese. Translate both to the store's
+  language.

@@ -12,6 +12,7 @@ interface Sub {
   current_period_end: string
   cancel_at_period_end: boolean
   open_order_id: string | null
+  auto_charge: boolean
 }
 
 const subs = ref<Sub[]>([])
@@ -64,6 +65,7 @@ onMounted(load)
         <template v-if="s.status === 'active' || s.status === 'past_due'">
           , {{ s.cancel_at_period_end ? 'ends on' : 'next charge on' }} {{ formatDate(s.current_period_end) }}
         </template>
+        <template v-if="s.auto_charge">, charged to your saved card</template>
       </p>
       <div v-if="s.status !== 'canceled'" class="flex flex-wrap gap-2">
         <router-link v-if="s.open_order_id" :to="`/orders/${s.open_order_id}`" class="bg-btn bg-btn--primary bg-btn--sm">Pay now</router-link>

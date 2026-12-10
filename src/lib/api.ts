@@ -103,6 +103,21 @@ export interface PaymentMethod {
   methods?: string[]
   /** The checkout must ask for the payer's name and CPF or CNPJ. */
   requires_document?: boolean
+  /** The checkout shows a card form when the customer picks `credit_card`. */
+  card_form?: boolean
+}
+
+/** Card typed in the checkout. Sent to the server once and never kept. */
+export interface CardInput {
+  holder_name: string
+  number: string
+  expiry_month: string
+  expiry_year: string
+  cvv: string
+  /** The card holder's address, asked when the order has no delivery address. */
+  billing_zip?: string
+  billing_number?: string
+  billing_phone?: string
 }
 
 export interface OrderItem {
@@ -118,6 +133,7 @@ export interface OrderDetail {
   id: string
   order_number: string
   customer_id: string | null
+  customer_name?: string | null
   status: string
   subtotal_cents: number
   shipping_cents: number
@@ -205,6 +221,14 @@ export class ApiError extends Error {
 }
 
 export const cart = ref<CartView | null>(null)
+/** Told about every change the customer makes to the bag (analytics). */
+export const cartListeners: ((before: CartView, after: CartView) => void)[] = []
+
+function changed(before: CartView, after: CartView): CartView {
+  cart.value = after
+  cartListeners.forEach((listen) => listen(before, after))
+  return after
+}
 export const customer = ref<PublicUser | null>(null)
 export const storeSettings = ref<StoreSettings | null>(null)
 export const activeFlavorId = ref<string>(localStorage.getItem(FLAVOR_KEY) || STORE_CONFIG.defaultFlavor)
@@ -338,8 +362,7 @@ export async function addToCart(variantId: string, quantity = 1): Promise<CartVi
     method: 'POST',
     body: JSON.stringify({ variant_id: variantId, quantity }),
   })
-  cart.value = updated
-  return updated
+  return changed(c, updated)
 }
 
 export async function updateCartItemQty(itemId: string, quantity: number): Promise<CartView> {
@@ -348,8 +371,7 @@ export async function updateCartItemQty(itemId: string, quantity: number): Promi
     method: 'PATCH',
     body: JSON.stringify({ quantity }),
   })
-  cart.value = updated
-  return updated
+  return changed(c, updated)
 }
 
 export async function removeCartItem(itemId: string): Promise<CartView> {
@@ -357,8 +379,7 @@ export async function removeCartItem(itemId: string): Promise<CartView> {
   const updated = await api<CartView>(`/api/v1/storefront/carts/${c.id}/items/${itemId}`, {
     method: 'DELETE',
   })
-  cart.value = updated
-  return updated
+  return changed(c, updated)
 }
 
 export async function applyCoupon(code: string): Promise<CartView> {
@@ -451,7 +472,17 @@ const ORDERS = '/api/v1/storefront/orders'
 
 export const getOrder = (id: string) => api<OrderDetail>(`${ORDERS}/${id}`)
 
-export const orderAction = (id: string, action: 'pay' | 'cancel') => api<OrderDetail>(`${ORDERS}/${id}/${action}`, { method: 'POST' })
+export interface PayInput {
+  card?: CardInput
+  /** Subscriptions: charge the renewals to this card. Only after the customer agreed. */
+  save_card?: boolean
+  payment_method?: string
+  customer_name?: string
+  customer_document?: string
+}
+
+export const orderAction = (id: string, action: 'pay' | 'cancel' | 'received', input?: PayInput) =>
+  api<OrderDetail>(`${ORDERS}/${id}/${action}`, { method: 'POST', ...(input ? { body: JSON.stringify(input) } : {}) })
 
 export const listOrderMessages = (id: string) => api<OrderMessage[]>(`${ORDERS}/${id}/messages`)
 
@@ -464,6 +495,7 @@ const STATUS: Record<string, [string, string]> = {
   processing: ['Preparing', '#3DE0FF'],
   shipped: ['Shipped', '#3DE0FF'],
   delivered: ['Delivered', '#C6FF1F'],
+  returned: ['Returned', '#9DB3A5'],
   canceled: ['Canceled', '#FF4FA3'],
 }
 /** Label and dot colour of an order status. */

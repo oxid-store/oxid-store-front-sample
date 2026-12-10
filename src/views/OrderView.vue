@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { addToCart, customer, formatCents, formatDate, getOrder, statusMeta, storeSettings, type OrderDetail } from '../lib/api'
-import { notify } from '../lib/ui'
+import { addToCart, customer, formatCents, formatDate, getOrder, orderAction, sendOrderMessage, statusMeta, storeSettings, type OrderDetail } from '../lib/api'
+import { askConfirm, notify } from '../lib/ui'
 import OrderAfterSales from '../components/order/OrderAfterSales.vue'
 import OrderChat from '../components/order/OrderChat.vue'
 import OrderDownloads from '../components/order/OrderDownloads.vue'
 import OrderPayment from '../components/order/OrderPayment.vue'
+import { trackPurchase } from '../lib/analytics'
 
 const STEPS = ['pending_payment', 'paid', 'processing', 'shipped', 'delivered']
 
@@ -15,6 +16,9 @@ const router = useRouter()
 const order = ref<OrderDetail | null>(null)
 const error = ref('')
 const reordering = ref(false)
+const confirming = ref(false)
+const cancelling = ref(false)
+const asked = ref(false)
 
 const orderId = computed(() => String(route.params.id))
 const step = computed(() => STEPS.indexOf(order.value?.status ?? ''))
@@ -31,9 +35,61 @@ async function load() {
   }
   try {
     order.value = await getOrder(orderId.value)
+    trackPurchase(order.value)
     error.value = ''
   } catch {
     if (!order.value) error.value = 'We could not find this order.'
+  }
+}
+
+/** Paid and not yet in preparation: the customer cancels and the payment is refunded. */
+async function cancelPaid() {
+  if (!order.value) return
+  const ok = await askConfirm({
+    title: 'Cancel this order?',
+    message: `${formatCents(order.value.total_cents)} will be refunded through the payment method. This cannot be undone.`,
+    confirmLabel: 'Cancel and refund',
+    cancelLabel: 'Go back',
+    danger: true,
+  })
+  if (!ok) return
+  cancelling.value = true
+  try {
+    order.value = await orderAction(order.value.id, 'cancel')
+    notify('Order canceled. The refund was requested from the payment method.')
+  } catch (err) {
+    notify(err instanceof Error ? err.message : 'Could not cancel right now')
+    await load()
+  } finally {
+    cancelling.value = false
+  }
+}
+
+/** Already in preparation: only the store decides, so the request goes through the order conversation. */
+async function askCancel() {
+  if (!order.value) return
+  cancelling.value = true
+  try {
+    await sendOrderMessage(order.value.id, 'Cancellation request: I would like to cancel this order.')
+    asked.value = true
+    notify('Cancellation request sent. The store answers in the conversation of this order.')
+  } catch (err) {
+    notify(err instanceof Error ? err.message : 'Could not send right now')
+  } finally {
+    cancelling.value = false
+  }
+}
+
+async function markReceived() {
+  if (!order.value) return
+  confirming.value = true
+  try {
+    order.value = await orderAction(order.value.id, 'received')
+    notify('Thanks for letting us know', 'If something is not right, you can ask for a return here.')
+  } catch (err) {
+    notify('Could not confirm right now', err instanceof Error ? err.message : '')
+  } finally {
+    confirming.value = false
   }
 }
 
@@ -103,6 +159,18 @@ onBeforeUnmount(() => clearInterval(timer))
       </ol>
 
       <OrderPayment v-if="order.status === 'pending_payment'" :order="order" @changed="load" />
+      <section v-if="order.status === 'shipped'" class="bg-card p-6 flex flex-wrap items-center justify-between gap-3">
+        <p class="text-sm bg-soft">Did your order arrive? Tell us to finish the purchase.</p>
+        <button type="button" class="bg-btn bg-btn--primary" :disabled="confirming" @click="markReceived">{{ confirming ? 'Confirming' : 'I received my order' }}</button>
+      </section>
+      <section v-if="order.status === 'paid'" class="bg-card p-6 flex flex-wrap items-center justify-between gap-3">
+        <p class="text-sm bg-soft">Changed your mind? You can cancel until the order goes into preparation, and what you paid is refunded.</p>
+        <button type="button" class="bg-btn" :disabled="cancelling" @click="cancelPaid">{{ cancelling ? 'Canceling' : 'Cancel order' }}</button>
+      </section>
+      <section v-if="order.status === 'processing'" class="bg-card p-6 flex flex-wrap items-center justify-between gap-3">
+        <p class="text-sm bg-soft">{{ asked ? 'Cancellation request sent. The store answers in the conversation of this order.' : 'Your order is already being prepared. To cancel, ask the store: it decides and answers in the conversation.' }}</p>
+        <button v-if="!asked && storeSettings?.customer_messages_enabled !== false" type="button" class="bg-btn" :disabled="cancelling" @click="askCancel">{{ cancelling ? 'Sending' : 'Ask to cancel' }}</button>
+      </section>
       <OrderDownloads :order-id="order.id" :status="order.status" />
 
       <section v-if="order.status === 'canceled'" class="bg-card p-6 flex flex-wrap items-center justify-between gap-3">
