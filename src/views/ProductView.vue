@@ -138,7 +138,7 @@ onMounted(load)
           </div>
 
           <p v-if="product.price_on_request" class="bg-price text-2xl">Price on request</p>
-          <div v-else-if="selected" class="flex flex-wrap items-center gap-3">
+          <div v-else-if="selected && !product.subscription_only" class="flex flex-wrap items-center gap-3">
             <span class="bg-price text-3xl">{{ formatCents(selected.price_cents) }}</span>
             <template v-if="onSale(selected)">
               <s class="text-lg bg-soft">{{ formatCents(selected.compare_at_price_cents!) }}</s>
@@ -167,7 +167,7 @@ onMounted(load)
             </div>
           </fieldset>
 
-          <p v-if="selected && !product.price_on_request" class="flex items-center gap-2 text-sm bg-soft">
+          <p v-if="selected && !product.price_on_request && !product.subscription_only" class="flex items-center gap-2 text-sm bg-soft">
             <span class="w-2.5 h-2.5 rounded-full" :style="{ background: selected.available_stock > 0 ? 'var(--color-primary)' : 'var(--color-candy-pink)' }"></span>
             <span v-if="selected.available_stock <= 0">Sold out</span>
             <span v-else-if="!left">All {{ selected.available_stock }} in stock are in your bag</span>
@@ -179,7 +179,7 @@ onMounted(load)
             <p v-else class="text-sm bg-soft">Contact the store to ask for the price.</p>
             <FavoriteButton :slug="product.slug" :title="product.title" />
           </div>
-          <div v-else class="bg-buybar">
+          <div v-else-if="!product.subscription_only" class="bg-buybar">
             <QtyStepper :quantity="quantity" :max="left" @change="quantity = $event" />
             <button type="button" class="bg-btn bg-btn--primary flex-1 py-4!" :disabled="!left || adding || !!preview" @click="add">
               {{ adding ? 'Adding' : !selected || selected.available_stock <= 0 ? 'Sold out' : left ? `Add to bag, ${formatCents(selected.price_cents * quantity)}` : 'Already in your bag' }}
@@ -187,7 +187,7 @@ onMounted(load)
             <FavoriteButton :slug="product.slug" :title="product.title" />
           </div>
           <p v-if="error" class="text-sm" style="color: var(--color-candy-pink)" role="alert">{{ error }}</p>
-          <SubscribeBox v-if="!product.price_on_request && !preview" :variant-ids="product.variants.map((v) => v.id)" />
+          <SubscribeBox v-if="!product.price_on_request && !preview" :variant-ids="product.variants.map((v) => v.id)" :only="product.subscription_only" />
 
           <details v-if="selected" class="py-4" style="border-block: 1px solid var(--color-hairline)">
             <summary class="font-bold cursor-pointer">Details</summary>

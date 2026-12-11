@@ -44,6 +44,8 @@ export interface ProductDetail {
   description: string | null
   brand: string | null
   status: string
+  /** Sold through its plans only: no price, no bag. */
+  subscription_only?: boolean
   /** The price is hidden; the shopper asks for it (see `priceRequestLink`). */
   price_on_request?: boolean
   metadata: Record<string, unknown>
