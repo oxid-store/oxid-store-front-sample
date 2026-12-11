@@ -25,7 +25,9 @@ export function listProducts(params: { search?: string; collection?: string; pag
   return api<Paginated<ProductDetail>>(`/api/v1/storefront/products?${qs}`)
 }
 
-export const getProduct = (slug: string) => api<ProductDetail>(`/api/v1/storefront/products/${encodeURIComponent(slug)}`)
+/** `preview` is the token of the Admin's "View in store" link; it shows a draft product. */
+export const getProduct = (slug: string, preview?: string) =>
+  api<ProductDetail>(`/api/v1/storefront/products/${encodeURIComponent(slug)}${preview ? `?preview=${encodeURIComponent(preview)}` : ''}`)
 
 export function cheapestVariant(product: ProductDetail): VariantDto | undefined {
   const inStock = product.variants.filter((v) => v.available_stock > 0)
