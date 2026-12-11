@@ -30,7 +30,7 @@ const title = computed(() => (query.value ? `results for "${query.value}"` : (co
 // The API returns newest first; price order applies to the products loaded so far.
 const sorted = computed(() => {
   if (sort.value === 'newest') return products.value
-  const price = (p: ProductDetail) => cheapestVariant(p)?.price_cents ?? 0
+  const price = (p: ProductDetail) => p.price_on_request ? Number.MAX_SAFE_INTEGER : (cheapestVariant(p)?.price_cents ?? 0)
   return [...products.value].sort((a, b) => (sort.value === 'low' ? price(a) - price(b) : price(b) - price(a)))
 })
 

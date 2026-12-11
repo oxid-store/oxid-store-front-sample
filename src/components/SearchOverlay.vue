@@ -72,7 +72,8 @@ onBeforeUnmount(() => window.clearTimeout(timer))
           <strong class="block">{{ p.title }}</strong>
           <span class="text-xs bg-soft">{{ p.collections?.[0]?.name }}</span>
         </span>
-        <span v-if="cheapestVariant(p) && !p.subscription_only" class="bg-price">{{ formatCents(cheapestVariant(p)!.price_cents) }}</span>
+        <span v-if="p.price_on_request" class="text-xs bg-soft">Price on request</span>
+        <span v-else-if="cheapestVariant(p) && !p.subscription_only" class="bg-price">{{ formatCents(cheapestVariant(p)!.price_cents) }}</span>
       </router-link>
       <div v-if="searched && results.length" class="flex items-center justify-between gap-3 text-sm bg-soft">
         <span aria-live="polite">{{ total }} {{ total === 1 ? 'product matches' : 'products match' }} "{{ searched }}"</span>
