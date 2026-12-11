@@ -1,7 +1,9 @@
 import { ref } from 'vue'
+import { notify } from './ui'
 import { FLAVOR_PRESETS, STORE_CONFIG, type FlavorPreset } from '../store.config'
 
 const CART_ID_KEY = 'oxidstore_cart_id'
+const PENDING_COUPON_KEY = 'oxidstore_pending_coupon'
 const CUSTOMER_TOKEN_KEY = 'oxidstore_customer_token'
 const FLAVOR_KEY = 'bangul_flavor'
 const THEME_KEY = 'bangul_theme'
@@ -42,6 +44,8 @@ export interface ProductDetail {
   description: string | null
   brand: string | null
   status: string
+  /** The price is hidden; the shopper asks for it (see `priceRequestLink`). */
+  price_on_request?: boolean
   metadata: Record<string, unknown>
   collections?: CollectionDto[]
   variants: VariantDto[]
@@ -206,6 +210,9 @@ export interface StoreSettings {
   timezone: string
   weight_unit: string
   dimension_unit: string
+  whatsapp_number?: string | null
+  /** `password`, `both` or `code`; the server falls back to `password` without e-mail delivery. */
+  customer_login_mode?: string
   show_cookie_notice?: boolean
   customer_messages_enabled?: boolean
   tracking_scripts?: import('./privacy').TrackingScript[]
@@ -337,7 +344,7 @@ async function loadCart(): Promise<CartView> {
     try {
       const existing = await api<CartView>(`/api/v1/storefront/carts/${savedId}`)
       cart.value = existing
-      return existing
+      return applyPendingCoupon(existing)
     } catch (err) {
       // Only forget the bag when the server says it is gone, never on a network failure.
       if (!(err instanceof ApiError) || err.status !== 404) throw err
@@ -362,7 +369,7 @@ export async function addToCart(variantId: string, quantity = 1): Promise<CartVi
     method: 'POST',
     body: JSON.stringify({ variant_id: variantId, quantity }),
   })
-  return changed(c, updated)
+  return applyPendingCoupon(changed(c, updated))
 }
 
 export async function updateCartItemQty(itemId: string, quantity: number): Promise<CartView> {
@@ -371,7 +378,7 @@ export async function updateCartItemQty(itemId: string, quantity: number): Promi
     method: 'PATCH',
     body: JSON.stringify({ quantity }),
   })
-  return changed(c, updated)
+  return applyPendingCoupon(changed(c, updated))
 }
 
 export async function removeCartItem(itemId: string): Promise<CartView> {
@@ -380,6 +387,38 @@ export async function removeCartItem(itemId: string): Promise<CartView> {
     method: 'DELETE',
   })
   return changed(c, updated)
+}
+
+/** Keeps the coupon of a shared link (`?cupom=CODE` or `?coupon=CODE`) until the bag can use it. */
+function captureCouponFromUrl() {
+  const params = new URLSearchParams(window.location.search)
+  const code = (params.get('cupom') ?? params.get('coupon'))?.trim().toUpperCase()
+  if (!code) return
+  localStorage.setItem(PENDING_COUPON_KEY, code)
+  notify(`Coupon ${code} will be applied in your bag`)
+}
+
+/** Never fails: a coupon problem must not break the bag action that triggered it. */
+async function applyPendingCoupon(current: CartView): Promise<CartView> {
+  const code = localStorage.getItem(PENDING_COUPON_KEY)
+  if (!code || current.items.length === 0) return current
+  try {
+    const updated = await api<CartView>(`/api/v1/storefront/carts/${current.id}/coupon`, {
+      method: 'POST',
+      body: JSON.stringify({ code }),
+    })
+    localStorage.removeItem(PENDING_COUPON_KEY)
+    cart.value = updated
+    notify(`Coupon ${code} applied`)
+    return updated
+  } catch (err) {
+    // Below the minimum order it stays pending; an invalid or expired code is dropped.
+    if (err instanceof ApiError && err.status === 400 && !err.message.includes('minimum order')) {
+      localStorage.removeItem(PENDING_COUPON_KEY)
+      notify(`The coupon ${code} is not valid`)
+    }
+    return current
+  }
 }
 
 export async function applyCoupon(code: string): Promise<CartView> {
@@ -393,6 +432,7 @@ export async function applyCoupon(code: string): Promise<CartView> {
 }
 
 export async function removeCoupon(): Promise<CartView> {
+  localStorage.removeItem(PENDING_COUPON_KEY)
   const c = await ensureCart()
   const updated = await api<CartView>(`/api/v1/storefront/carts/${c.id}/coupon`, {
     method: 'DELETE',
@@ -507,8 +547,17 @@ export function formatDate(iso: string): string {
 
 export async function initStorefront() {
   initTheme()
+  captureCouponFromUrl()
   await Promise.all([loadSettings(), refreshCustomer()])
   if (localStorage.getItem(CART_ID_KEY)) {
     await ensureCart().catch(() => {})
   }
+}
+
+/** WhatsApp chat asking for the price of a product; null when the store has no number. */
+export function priceRequestLink(product: { title: string; slug: string }): string | null {
+  const number = storeSettings.value?.whatsapp_number
+  if (!number) return null
+  const text = `Hi! What is the price of ${product.title}? ${window.location.origin}/p/${product.slug}`
+  return `https://wa.me/${number}?text=${encodeURIComponent(text)}`
 }

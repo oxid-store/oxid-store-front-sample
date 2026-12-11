@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { addToCart, api, ApiError, cart, formatCents, resolveMediaUrl, type ProductDetail, type VariantDto } from '../lib/api'
-import { listProducts, onSale, swatchColor } from '../lib/catalog'
+import { addToCart, ApiError, cart, formatCents, priceRequestLink, resolveMediaUrl, type ProductDetail, type VariantDto } from '../lib/api'
+import { getProduct, listProducts, onSale, swatchColor } from '../lib/catalog'
 import { popToBag, showToast } from '../lib/ui'
 import FavoriteButton from '../components/FavoriteButton.vue'
 import SubscribeBox from '../components/SubscribeBox.vue'
@@ -23,6 +23,9 @@ const adding = ref(false)
 const missing = ref(false)
 const error = ref('')
 const photo = ref<HTMLElement | null>(null)
+// A draft opened from the Admin's "View in store" link: shown for one hour, never for sale.
+const preview = computed(() => (typeof route.query.preview === 'string' ? route.query.preview : ''))
+const askLink = computed(() => (product.value?.price_on_request ? priceRequestLink(product.value) : null))
 
 const inBag = computed(() => cart.value?.items.find((i) => i.variant_id === selected.value?.id)?.quantity ?? 0)
 const left = computed(() => Math.max(0, (selected.value?.available_stock ?? 0) - inBag.value))
@@ -42,6 +45,7 @@ function selectVariant(variant: VariantDto) {
 }
 
 async function add() {
+  if (preview.value || product.value?.price_on_request) return
   if (!selected.value || !product.value || !left.value) return
   adding.value = true
   error.value = ''
@@ -62,9 +66,9 @@ async function load() {
   missing.value = false
   error.value = ''
   try {
-    const p = await api<ProductDetail>(`/api/v1/storefront/products/${encodeURIComponent(String(route.params.slug))}`)
+    const p = await getProduct(String(route.params.slug), preview.value || undefined)
     product.value = p
-    rememberViewed(p.slug)
+    if (!preview.value) rememberViewed(p.slug)
     mainImage.value = resolveMediaUrl(p.images[0]?.url)
     const first = p.variants.find((v) => v.available_stock > 0) ?? p.variants[0]
     if (first) selectVariant(first)
@@ -98,6 +102,7 @@ onMounted(load)
     </StateMessage>
 
     <template v-else>
+      <p v-if="preview" class="bg-card p-4 text-sm" role="status">Preview: only people with this link see this page. It lasts one hour and cannot be bought.</p>
       <nav class="text-sm bg-soft" aria-label="Breadcrumb">
         <router-link to="/shop" class="bg-soft">Shop</router-link>
         <template v-if="collection"> / <router-link :to="`/c/${collection.slug}`" class="bg-soft">{{ collection.name }}</router-link></template>
@@ -132,7 +137,8 @@ onMounted(load)
             <h1 class="font-deco font-normal leading-[0.96] text-[clamp(42px,6vw,72px)]">{{ product.title.toLowerCase() }}</h1>
           </div>
 
-          <div v-if="selected" class="flex flex-wrap items-center gap-3">
+          <p v-if="product.price_on_request" class="bg-price text-2xl">Price on request</p>
+          <div v-else-if="selected" class="flex flex-wrap items-center gap-3">
             <span class="bg-price text-3xl">{{ formatCents(selected.price_cents) }}</span>
             <template v-if="onSale(selected)">
               <s class="text-lg bg-soft">{{ formatCents(selected.compare_at_price_cents!) }}</s>
@@ -161,22 +167,27 @@ onMounted(load)
             </div>
           </fieldset>
 
-          <p v-if="selected" class="flex items-center gap-2 text-sm bg-soft">
+          <p v-if="selected && !product.price_on_request" class="flex items-center gap-2 text-sm bg-soft">
             <span class="w-2.5 h-2.5 rounded-full" :style="{ background: selected.available_stock > 0 ? 'var(--color-primary)' : 'var(--color-candy-pink)' }"></span>
             <span v-if="selected.available_stock <= 0">Sold out</span>
             <span v-else-if="!left">All {{ selected.available_stock }} in stock are in your bag</span>
             <span v-else>{{ selected.available_stock }} left in stock</span>
           </p>
 
-          <div class="bg-buybar">
+          <div v-if="product.price_on_request" class="bg-buybar">
+            <a v-if="askLink" :href="askLink" target="_blank" rel="noopener" class="bg-btn bg-btn--primary flex-1 py-4!">Ask on WhatsApp</a>
+            <p v-else class="text-sm bg-soft">Contact the store to ask for the price.</p>
+            <FavoriteButton :slug="product.slug" :title="product.title" />
+          </div>
+          <div v-else class="bg-buybar">
             <QtyStepper :quantity="quantity" :max="left" @change="quantity = $event" />
-            <button type="button" class="bg-btn bg-btn--primary flex-1 py-4!" :disabled="!left || adding" @click="add">
+            <button type="button" class="bg-btn bg-btn--primary flex-1 py-4!" :disabled="!left || adding || !!preview" @click="add">
               {{ adding ? 'Adding' : !selected || selected.available_stock <= 0 ? 'Sold out' : left ? `Add to bag, ${formatCents(selected.price_cents * quantity)}` : 'Already in your bag' }}
             </button>
             <FavoriteButton :slug="product.slug" :title="product.title" />
           </div>
           <p v-if="error" class="text-sm" style="color: var(--color-candy-pink)" role="alert">{{ error }}</p>
-          <SubscribeBox :variant-ids="product.variants.map((v) => v.id)" />
+          <SubscribeBox v-if="!product.price_on_request && !preview" :variant-ids="product.variants.map((v) => v.id)" />
 
           <details v-if="selected" class="py-4" style="border-block: 1px solid var(--color-hairline)">
             <summary class="font-bold cursor-pointer">Details</summary>
