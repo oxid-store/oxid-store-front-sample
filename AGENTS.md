@@ -58,6 +58,10 @@ shared state is plain `ref`s exported by `src/lib/`.
 10. **Never insert server or catalog text as HTML** (`v-html`).
 11. **Load no tracking script before consent**, and none from `index.html`.
 12. **No links to `/admin`.**
+13. **Price on request: use `priceRequestLink()`.** The store setting `price_request_url` can be a
+    web page, a `mailto:` or a `tel:` link, not only WhatsApp. Open `http(s)` links in a new tab with
+    `rel="noopener noreferrer"`, and label the button "Ask for the price" ("Ask on WhatsApp" only
+    for `wa.me` links). `whatsapp_number` is the old setting, used when there is no link.
 13. **Read only the documented keys of `payment_payload`** and follow only `https://` links from it.
 14. **Do not write code for one payment or shipping plugin by name.** The server says what each one
     needs (`methods`, `requires_document`, `card_form`).
