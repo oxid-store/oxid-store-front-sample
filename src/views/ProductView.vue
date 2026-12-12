@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { addToCart, ApiError, cart, formatCents, priceRequestLink, resolveMediaUrl, type ProductDetail, type VariantDto } from '../lib/api'
+import { addToCart, ApiError, cart, formatCents, isWebLink, isWhatsAppLink, priceRequestLink, resolveMediaUrl, type ProductDetail, type VariantDto } from '../lib/api'
 import { getProduct, listProducts, onSale, swatchColor } from '../lib/catalog'
 import { popToBag, showToast } from '../lib/ui'
 import FavoriteButton from '../components/FavoriteButton.vue'
@@ -175,7 +175,7 @@ onMounted(load)
           </p>
 
           <div v-if="product.price_on_request" class="bg-buybar">
-            <a v-if="askLink" :href="askLink" target="_blank" rel="noopener" class="bg-btn bg-btn--primary flex-1 py-4!">Ask on WhatsApp</a>
+            <a v-if="askLink" :href="askLink" :target="isWebLink(askLink) ? '_blank' : undefined" :rel="isWebLink(askLink) ? 'noopener noreferrer' : undefined" class="bg-btn bg-btn--primary flex-1 py-4!">{{ isWhatsAppLink(askLink) ? 'Ask on WhatsApp' : 'Ask for the price' }}</a>
             <p v-else class="text-sm bg-soft">Contact the store to ask for the price.</p>
             <FavoriteButton :slug="product.slug" :title="product.title" />
           </div>
