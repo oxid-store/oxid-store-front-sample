@@ -182,6 +182,7 @@ onBeforeUnmount(() => clearInterval(timer))
         <div v-for="item in order.items" :key="item.id" class="flex justify-between gap-4"><span class="bg-soft">{{ item.quantity }} × {{ item.title_snapshot }}</span><span>{{ formatCents(item.unit_price_cents * item.quantity) }}</span></div>
         <div v-if="order.discount_cents" class="flex justify-between"><span class="bg-soft">Discount</span><span class="bg-price">−{{ formatCents(order.discount_cents) }}</span></div>
         <div class="flex justify-between"><span class="bg-soft">Shipping</span><span>{{ formatCents(order.shipping_cents) }}</span></div>
+        <div v-if="order.installment_fee_cents" class="flex justify-between"><span class="bg-soft">Installment fee</span><span>{{ formatCents(order.installment_fee_cents) }}</span></div>
         <div class="flex justify-between text-lg font-bold pt-3" style="border-top: 1px solid var(--color-hairline)"><span>Total</span><span class="bg-price">{{ formatCents(order.total_cents) }}</span></div>
       </section>
 

@@ -2,12 +2,12 @@
 import { computed, ref } from 'vue'
 import { applyCoupon, cart, formatCents, removeCoupon } from '../lib/api'
 
-const props = defineProps<{ shippingCents?: number | null }>()
+const props = defineProps<{ shippingCents?: number | null; installmentFeeCents?: number }>()
 const code = ref('')
 const busy = ref(false)
 const error = ref('')
 
-const total = computed(() => (cart.value?.total_cents ?? cart.value?.subtotal_cents ?? 0) + (props.shippingCents ?? 0))
+const total = computed(() => (cart.value?.total_cents ?? cart.value?.subtotal_cents ?? 0) + (props.shippingCents ?? 0) + (props.installmentFeeCents ?? 0))
 
 async function run(action: () => Promise<unknown>) {
   busy.value = true
@@ -40,6 +40,7 @@ async function run(action: () => Promise<unknown>) {
       <span class="bg-soft">Discount</span><strong class="bg-price">−{{ formatCents(cart.discount_cents) }}</strong>
     </div>
     <div v-if="shippingCents != null" class="flex justify-between"><span class="bg-soft">Shipping</span><strong>{{ formatCents(shippingCents) }}</strong></div>
+    <div v-if="installmentFeeCents" class="flex justify-between"><span class="bg-soft">Installment fee</span><strong>{{ formatCents(installmentFeeCents) }}</strong></div>
     <div class="flex justify-between items-baseline text-lg font-bold pt-3" style="border-top: 1px solid var(--color-hairline)">
       <span>Total</span><span class="bg-price text-2xl">{{ formatCents(total) }}</span>
     </div>

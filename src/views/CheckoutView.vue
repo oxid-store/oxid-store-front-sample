@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import CardForm from '../components/CardForm.vue'
-import { api, cart, customer, ensureCart, formatCents, listAddresses, lookupZip, saveAddress, type CardInput, type CustomerAddress, type OrderDetail, type PaymentMethod, type ShippingQuote, type ShippingRate } from '../lib/api'
+import { api, cart, customer, ensureCart, formatCents, listAddresses, lookupZip, saveAddress, installmentLabel, quoteInstallments, type CardInput, type InstallmentOption, type CustomerAddress, type OrderDetail, type PaymentMethod, type ShippingQuote, type ShippingRate } from '../lib/api'
 import CartLines from '../components/CartLines.vue'
 import CartSummary from '../components/CartSummary.vue'
 import StateMessage from '../components/StateMessage.vue'
@@ -18,6 +18,7 @@ const payerDocument = ref('')
 const card = ref<CardInput | null>(null)
 const METHOD_LABELS: Record<string, string> = { pix: 'Pix', boleto: 'Boleto', credit_card: 'Credit card' }
 const currentPayment = computed(() => methods.value.find((m) => m.slug === payment.value))
+const showCardChoice = computed(() => method.value === 'credit_card')
 const showCardForm = computed(() => !!currentPayment.value?.card_form && method.value === 'credit_card')
 // A plugin with several ways to pay starts on its first one.
 watch(currentPayment, (plugin) => (method.value = plugin?.methods?.[0] ?? ''), { immediate: true })
@@ -107,7 +108,32 @@ async function loadSaved() {
 }
 
 const shippingCents = computed(() => rate.value?.price_cents ?? 0)
-const total = computed(() => (cart.value?.total_cents ?? cart.value?.subtotal_cents ?? 0) + shippingCents.value)
+const baseTotal = computed(() => (cart.value?.total_cents ?? cart.value?.subtotal_cents ?? 0) + shippingCents.value)
+
+// Card installments: the server lists the options; only the chosen number is sent back.
+const installmentOptions = ref<InstallmentOption[]>([])
+const selectedInstallments = ref(1)
+const chosenInstallment = computed(() => installmentOptions.value.find((o) => o.installments === selectedInstallments.value) ?? null)
+const showInstallments = computed(() => showCardChoice.value && !!currentPayment.value?.supports_installments && installmentOptions.value.length > 1)
+const installmentFeeCents = computed(() => (showInstallments.value ? chosenInstallment.value?.fee_cents ?? 0 : 0))
+const total = computed(() => baseTotal.value + installmentFeeCents.value)
+watch(
+  [showCardChoice, () => currentPayment.value?.supports_installments, baseTotal],
+  async ([isCard, supported, amount]) => {
+    if (!isCard || !supported || amount <= 0) {
+      installmentOptions.value = []
+      selectedInstallments.value = 1
+      return
+    }
+    try {
+      installmentOptions.value = await quoteInstallments(amount)
+    } catch {
+      installmentOptions.value = []
+    }
+    if (!installmentOptions.value.some((o) => o.installments === selectedInstallments.value)) selectedInstallments.value = 1
+  },
+  { immediate: true },
+)
 const paid = computed(() => Boolean(order.value && !['pending_payment', 'canceled'].includes(order.value.status)))
 const step = computed(() => (!order.value ? 0 : paid.value ? 2 : 1))
 const code = computed(() => String(order.value?.payment_payload?.copy_paste ?? ''))
@@ -163,6 +189,7 @@ async function submit() {
         payment_plugin_id: payment.value || undefined,
         payment_method: method.value || undefined,
         card: showCardForm.value ? card.value : undefined,
+        installments: showInstallments.value ? selectedInstallments.value : undefined,
         customer_name: currentPayment.value?.requires_document ? payerName.value : undefined,
         customer_document: currentPayment.value?.requires_document ? payerDocument.value : undefined,
         customer_email: email,
@@ -256,6 +283,7 @@ onBeforeUnmount(() => window.clearInterval(poll))
         <div v-for="item in order.items" :key="item.id" class="flex justify-between gap-4"><span class="bg-soft">{{ item.quantity }} × {{ item.title_snapshot }}</span><span>{{ formatCents(item.unit_price_cents * item.quantity) }}</span></div>
         <div v-if="order.discount_cents" class="flex justify-between"><span class="bg-soft">Discount</span><span class="bg-price">−{{ formatCents(order.discount_cents) }}</span></div>
         <div v-if="order.shipping_cents" class="flex justify-between"><span class="bg-soft">Shipping</span><span>{{ formatCents(order.shipping_cents) }}</span></div>
+        <div v-if="order.installment_fee_cents" class="flex justify-between"><span class="bg-soft">Installment fee</span><span>{{ formatCents(order.installment_fee_cents) }}</span></div>
         <div class="flex justify-between text-lg font-bold pt-3" style="border-top: 1px solid var(--color-hairline)"><span>{{ paid ? 'Total paid' : 'Total' }}</span><span class="bg-price">{{ formatCents(order.total_cents) }}</span></div>
       </div>
 
@@ -334,6 +362,12 @@ onBeforeUnmount(() => window.clearInterval(poll))
             </label>
           </div>
           <CardForm v-if="showCardForm" v-model="card" has-delivery />
+          <div v-if="showInstallments" class="space-y-2">
+            <label for="installments" class="text-sm font-bold">Installments</label>
+            <select id="installments" v-model.number="selectedInstallments" class="bg-field">
+              <option v-for="o in installmentOptions" :key="o.installments" :value="o.installments">{{ installmentLabel(o) }}</option>
+            </select>
+          </div>
           <div v-if="currentPayment?.requires_document" class="grid sm:grid-cols-2 gap-3">
             <input v-model="payerName" class="bg-field" required maxlength="150" placeholder="Name of the payer" aria-label="Name of the payer" autocomplete="name" />
             <input :value="payerDocument" class="bg-field" required inputmode="numeric" placeholder="CPF or CNPJ" aria-label="CPF or CNPJ" autocomplete="off" @input="payerDocument = maskDocument(($event.target as HTMLInputElement).value)" />
@@ -346,7 +380,7 @@ onBeforeUnmount(() => window.clearInterval(poll))
       <aside class="lg:col-span-5 bg-card p-6 space-y-4 lg:sticky lg:top-6">
         <h2 class="font-deco font-normal text-3xl">your bag</h2>
         <CartLines />
-        <CartSummary :shipping-cents="rate ? rate.price_cents : null" />
+        <CartSummary :shipping-cents="rate ? rate.price_cents : null" :installment-fee-cents="installmentFeeCents" />
       </aside>
     </div>
 

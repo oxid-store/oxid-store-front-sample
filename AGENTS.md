@@ -61,6 +61,10 @@ shared state is plain `ref`s exported by `src/lib/`.
 13. **Read only the documented keys of `payment_payload`** and follow only `https://` links from it.
 14. **Do not write code for one payment or shipping plugin by name.** The server says what each one
     needs (`methods`, `requires_document`, `card_form`).
+15. **Card installments.** Show the installment picker only when the chosen method is `credit_card`,
+    the method has `supports_installments` and `GET /api/v1/storefront/installments?total_cents=` returns
+    more than one option. Send only the number (`installments`), show the "Installment fee" line when
+    `installment_fee_cents > 0`, and never compute a fee.
 
 ## Working on it
 
