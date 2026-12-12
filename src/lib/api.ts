@@ -111,6 +111,8 @@ export interface PaymentMethod {
   requires_document?: boolean
   /** The checkout shows a card form when the customer picks `credit_card`. */
   card_form?: boolean
+  /** The plugin splits a card charge into installments; show the picker only when true. */
+  supports_installments?: boolean
 }
 
 /** Card typed in the checkout. Sent to the server once and never kept. */
@@ -145,6 +147,9 @@ export interface OrderDetail {
   shipping_cents: number
   discount_cents: number
   total_cents: number
+  /** Card installments chosen (1 = in full) and the fee they added, already inside `total_cents`. */
+  installments?: number
+  installment_fee_cents?: number
   payment_plugin_id: string | null
   payment_external_id: string | null
   payment_payload: Record<string, unknown>
@@ -601,4 +606,28 @@ export function priceRequestLink(product: { title: string; slug: string }): stri
     return `${link}${joiner}text=${encodeURIComponent(text)}`
   }
   return link
+}
+
+/** One way to pay by card, worked out by the server. Only for showing: send the `installments` number back. */
+export interface InstallmentOption {
+  installments: number
+  fee_percent: number
+  fee_cents: number
+  /** Order total plus the fee. */
+  total_cents: number
+  installment_cents: number
+  last_installment_cents: number
+  interest_free: boolean
+}
+
+/** The installment options for an amount (order total with shipping). The server works them out again at checkout. */
+export function quoteInstallments(totalCents: number): Promise<InstallmentOption[]> {
+  return api<InstallmentOption[]>(`/api/v1/storefront/installments?total_cents=${Math.round(totalCents)}`)
+}
+
+export function installmentLabel(option: InstallmentOption): string {
+  const each = formatCents(option.installment_cents)
+  if (option.installments === 1) return `1x of ${each}`
+  if (option.interest_free) return `${option.installments}x of ${each}, no interest`
+  return `${option.installments}x of ${each} (total ${formatCents(option.total_cents)})`
 }
