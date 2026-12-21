@@ -10,6 +10,7 @@ rules the assistant follows. Read this file, then the one that matches the task:
 | Change colours, layout, copy, brand | [`docs/DESIGN.md`](./docs/DESIGN.md) |
 | Change the e-mails | [`docs/EMAILS.md`](./docs/EMAILS.md) |
 | Analytics, events, tags | [`docs/ANALYTICS.md`](./docs/ANALYTICS.md) |
+| Add scripts, dependencies or anything that renders outside data | [`SECURITY.md`](./SECURITY.md) |
 | Publish | [`README.md`](./README.md) |
 
 ## How the pieces fit

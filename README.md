@@ -83,6 +83,7 @@ GA4 events).
 - [OxidStore](https://github.com/oxid-store/oxid-store)
 - [Storefront API Guide](https://oxid-store.github.io/oxid-store/STOREFRONT_GUIDE.html)
 - [Security Guide](https://oxid-store.github.io/oxid-store/SECURITY.html)
+- [Security rules for theme developers](./SECURITY.md)
 
 ## Store e-mails (`public/emails/`)
 
